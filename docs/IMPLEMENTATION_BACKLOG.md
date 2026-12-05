@@ -1,6 +1,6 @@
 # NEXORA Implementation Backlog
 
-**Status:** Prepared; not started  
+**Status:** Planning documented; database security remediation applied; application coding not started  
 **Parent document:** [Development Blueprint](./DEVELOPMENT_BLUEPRINT.md)  
 **Repository:** https://github.com/Phoenix375/NEXORA
 
@@ -13,7 +13,7 @@ The first read-only discovery pass has been completed and recorded in:
 - [Next.js architecture decision](./ADR-001-NEXTJS-ARCHITECTURE.md)
 - [Information architecture and core user journeys](./INFORMATION_ARCHITECTURE_AND_JOURNEYS.md)
 
-**Progress (2026-12-05 follow-up):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has a read-only schema/policy/storage/grant/advisor review; critical security remediation and two-user adversarial tests remain open and block application integration. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; the identity bridge and recovery policy remain open. No application code or database changes have been made.
+**Progress (2026-12-05):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has had its critical function/table-grant and same-owner relationship fixes applied, with focused rollback-only synthetic-user tests passing; Storage API and broader isolation tests remain open. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; identity bridge and recovery policy remain open. Application code remains unstarted.
 
 
 ## Finalized decisions
@@ -49,6 +49,8 @@ The first read-only discovery pass has been completed and recorded in:
   - Framework scaffold is not created until the inventory is reviewed.
 
 ### NEX-002 — Supabase security and schema audit
+- Status: Partial — critical database remediation applied; Storage API and broader isolation verification pending
+- Migrations: `20261205211453_nexora_security_hardening`, `20261205211516_nexora_security_fk_indexes`
 - Priority: P0
 - Dependencies: none
 - Tasks:
@@ -151,7 +153,7 @@ The first read-only discovery pass has been completed and recorded in:
 ## Epic 3 — Authentication and user profile
 
 ### NEX-030 — Username identity design
-- Status: Design spike documented; product/technical decisions still open
+- Status: Design spike documented; case-insensitive trimmed uniqueness index applied; identity bridge, required username, and recovery policy still open
 - Reference: [Username authentication design and threat model](./USERNAME_AUTH_DESIGN_AND_THREAT_MODEL.md)
 - Priority: P0
 - Dependencies: NEX-002, NEX-020
@@ -460,3 +462,16 @@ Deliver these as reviewable documentation and recommendations. Do not scaffold t
 - No OAuth credential storage.
 - No music catalogue insertion or playback changes.
 - No Vercel deployment or production release.
+
+
+## Security remediation checkpoint — 2026-12-05
+
+NEX-002 is **partially complete**. The public SECURITY DEFINER RPC exposure and excessive anon/authenticated table grants have been remediated. Same-owner composite foreign keys and music track visibility guards are installed. Security and health advisors return zero lints; the performance advisor returns zero unindexed foreign-key findings. Focused rollback-only synthetic-user tests passed.
+
+Remaining NEX-002 work: real two-user Storage API tests (including upload upsert), broader module-by-module isolation tests, and resolution/documentation of the platform-managed `supabase_admin` default-privilege limitation. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#9-security-remediation-applied--2026-12-05-2117-utc).
+
+The exact applied SQL is versioned in:
+- `supabase/migrations/20261205211453_nexora_security_hardening.sql`
+- `supabase/migrations/20261205211516_nexora_security_fk_indexes.sql`
+
+**No application scaffold, frontend code, Edge Function, secret, OAuth integration, or deployment has been created.**
