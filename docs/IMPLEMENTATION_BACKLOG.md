@@ -6,6 +6,16 @@
 
 This backlog translates the finalized blueprint into ordered, reviewable work. It is deliberately implementation-ready but does not authorize coding or database changes by itself.
 
+## M0 discovery progress — 2026-12-05
+
+The first read-only discovery pass has been completed and recorded in:
+- [Repository and Supabase audit](./M0_DISCOVERY_AUDIT.md)
+- [Next.js architecture decision](./ADR-001-NEXTJS-ARCHITECTURE.md)
+- [Information architecture and core user journeys](./INFORMATION_ARCHITECTURE_AND_JOURNEYS.md)
+
+**Progress:** NEX-003 has a documented planning decision. NEX-010 has a first-pass IA and journey map. NEX-001 remains partially open because a complete recursive repository tree/settings inspection was not available from the connected GitHub actions. NEX-002 remains open and is a release blocker: public SECURITY DEFINER execution, broad client grants, same-owner relationship integrity, and username normalization require remediation and two-user verification. No code or schema changes have been made.
+
+
 ## Finalized decisions
 
 - Frontend: Next.js + TypeScript; App Router default.
