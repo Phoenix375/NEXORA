@@ -127,3 +127,39 @@ Several tables have an independent `user_id` plus a foreign key to a parent reco
 - No Edge Functions exist yet, so runtime AI/calendar/auth flows cannot be reviewed.
 - Google Calendar OAuth, PostHog, OpenAI runtime and music playback remain unconfigured/unverified.
 - This is a read-only discovery audit, not a penetration test or formal security certification.
+
+
+## 8. Follow-up verification — 2026-12-05 21:10 UTC
+
+A second read-only pass was completed against the live project and default GitHub branch.
+
+### Repository tree and settings
+- The complete visible root listing on `main` contains `README.md` and `docs/`.
+- The visible `docs/` listing contains the blueprint, backlog, architecture ADR, information architecture, this audit, and username-auth design/threat model.
+- A `.github/` directory lookup returned 404; no GitHub Actions workflow files were visible.
+- Branch listing returned only `main`; GitHub reports the branch as **not protected**.
+- Repository metadata reports `has_pages=false`, `has_pull_requests=true`, and public visibility.
+- This strengthens the conclusion that the current default branch is documentation-only. It does not inspect private settings or external Vercel project configuration.
+
+### Confirmed security verification
+- A fresh Supabase security-advisor run still reports two warnings for `public.handle_new_user()`: executable by `anon` and `authenticated` while SECURITY DEFINER.
+- A direct read-only privilege query confirms `EXECUTE` is granted to `PUBLIC`, `anon`, and `authenticated` for that function.
+- Direct table-grant inspection confirms both `anon` and `authenticated` have broad privileges across public tables, including `TRUNCATE`, `TRIGGER`, and `REFERENCES`. This is not a theoretical inference from the RLS policies.
+- The RLS policy review shows owner predicates on most user-owned rows, but child policies commonly validate only the child's `user_id`; they do not consistently prove that referenced parent records share the same owner. Playlist membership checks playlist ownership but the track relationship still needs an explicit public/private ownership rule.
+- Storage object policies for both private buckets constrain the first path segment to `auth.uid()` for read/insert/update/delete. Actual two-user upload/download and upsert tests remain outstanding.
+- The fresh performance advisor reports 17 unindexed foreign keys and 11 unused indexes. Because the project is new and tables were empty at inspection, treat unused-index notices as provisional; prioritize indexes against real query paths.
+- The health advisor returned no lints in this run.
+
+### Username authentication design
+- The repository already contains `docs/USERNAME_AUTH_DESIGN_AND_THREAT_MODEL.md`.
+- It documents the server-side username resolution boundary, enumeration/rate-limit protections, session risks, recovery lifecycle and implementation tests.
+- The identity bridge (private username-to-user ID vs private username-to-auth-email mapping), recovery-email requirement, allowed username characters/normalization and username-change policy remain intentionally undecided pending an isolated Auth/SSR spike and product approval.
+
+### Updated M0 assessment
+- NEX-001: default-branch tree and visible repository settings inspected; Vercel linkage and non-public settings remain unverified.
+- NEX-002: schema, policies, storage policy shape, function/table grants and advisors inspected. Security blockers are confirmed; no fixes or adversarial two-user tests have been applied.
+- NEX-003: architecture ADR is documented.
+- NEX-010: information architecture and journeys are documented.
+- NEX-030: username authentication design/threat model exists; implementation-level identity bridge and recovery policy remain open.
+
+**Boundary remains unchanged:** this was a read-only audit. No SQL mutation, migration, policy/grant change, function change, application code, secret, OAuth setup or deployment was performed.
