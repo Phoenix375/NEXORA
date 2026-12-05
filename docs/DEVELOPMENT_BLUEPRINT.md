@@ -29,7 +29,7 @@ Product principles:
 - Profile menu, account settings, theme selection, responsive navigation, and sign-out.
 - Account recovery and password management where password authentication is enabled.
 - Multiple-account support means users can sign out and switch accounts safely; do not silently merge accounts.
-- Establish whether username-based sign-in is required alongside email before implementing the auth UX.
+- **Username-only sign-in is the selected product decision.** Users enter a unique username and password. Email may be collected privately for account recovery/verification if enabled, but it is not presented as the sign-in identifier. The implementation must use a secure server-side username-to-auth-identity lookup; never expose an unrestricted username-to-email lookup endpoint. Normalize usernames consistently, enforce uniqueness case-insensitively, rate-limit attempts, avoid account-enumeration leaks, and document recovery when a user forgets their username.
 
 ### 2.2 Dashboard
 - Personalized overview based on persisted data.
@@ -55,7 +55,7 @@ Product principles:
 - Calendar views and task management backed by NEXORA's own study-task records.
 - Create, edit, complete, and reschedule study tasks.
 - Google Calendar connection is optional and permission-based.
-- Initial integration recommendation: one-way export from NEXORA to Google Calendar, with explicit user action and clear sync status. Two-way synchronization is a later scope decision because it requires conflict resolution, deletion semantics, token lifecycle, and duplicate prevention.
+- **Selected scope: one-way export from NEXORA to Google Calendar.** NEXORA remains the source of truth. Users explicitly connect Google Calendar and choose which study tasks to export. Support create/update and a clear sync status; define how NEXORA-side edits/deletions are reflected in Google before implementation. Do not import Google Calendar events or implement two-way conflict resolution in the initial release.
 - Store OAuth credentials only server-side; never expose refresh tokens to the browser.
 
 ### 2.6 Objective Test
@@ -126,7 +126,7 @@ Product principles:
 
 ### 3.2 Recommended application approach
 
-Use a TypeScript web application with a component-based UI and a maintainable routing structure. Select the exact framework, build tooling, package manager, and deployment configuration after repository inspection and a documented technical decision. Pin dependency versions and commit the lockfile.
+Use **Next.js + TypeScript** as the selected frontend framework, with the App Router unless repository inspection identifies a concrete incompatibility. Use a component-based UI, server/client component boundaries deliberately, and maintainable route groups. Confirm the package manager and compatible dependency versions during Phase 1; pin versions and commit the lockfile.
 
 Keep domain logic out of presentation components. Organize by product domain (auth, courses, materials, assessments, AI, calendar, music, reports, settings) with shared UI primitives and typed service boundaries.
 
@@ -293,21 +293,30 @@ Gate: explicit production approval.
 
 Never paste secrets into chat. Enter them only into the relevant provider's secure settings or Supabase secret manager when the corresponding implementation phase begins.
 
-## 11. Decisions requiring confirmation before implementation
+## 11. Finalized product and architecture decisions
 
-1. **Frontend framework:** recommendation is Next.js + TypeScript, unless repository/tooling constraints suggest otherwise.
-2. **Authentication identifier:** email/password only, or username plus email? Username sign-in needs a secure server-side lookup design.
-3. **Calendar sync:** start with one-way NEXORA-to-Google export; two-way sync is a later feature unless explicitly required now.
-4. **AI policy:** OpenAI first behind a provider abstraction; define model/cost ceilings before enabling broad generation.
-5. **Music sources:** approve only providers and tracks whose playback method, regional availability, and terms have been validated.
-6. **Analytics consent:** determine whether PostHog tracking is opt-in, opt-out, or consent-gated for the intended user base.
+The following decisions were confirmed by the product owner on 2026-12-05 and are no longer open questions:
+
+1. **Frontend:** Next.js + TypeScript; App Router is the implementation default, subject to repository compatibility inspection.
+2. **Authentication identifier:** username-only sign-in with password. Email can be used for private verification/recovery if configured, but not as the login identifier. The username lookup must be server-side, protected against enumeration and brute force, and must not reveal account email addresses.
+3. **Calendar:** one-way export from NEXORA to Google Calendar. NEXORA remains the source of truth; no Google-to-NEXORA event import or two-way sync in the initial release.
+4. **AI provider:** OpenAI first behind a provider abstraction, with model and cost ceilings defined before enabling broad generation.
+
+The following remain implementation decisions to resolve during the relevant phase, without reopening the finalized choices above:
+
+- Music sources: approve only providers and tracks whose playback method, regional availability, and terms have been validated.
+- Analytics consent: determine and implement the appropriate consent/opt-out model for the intended user base before enabling PostHog tracking.
+- Username recovery: decide the exact private recovery/verification flow and whether an email address is mandatory at registration.
+- Calendar export lifecycle: define idempotency, update/delete behaviour, disconnect handling, and token revocation before enabling sync.
 
 ## 12. Immediate next actions
 
-1. Approve or amend this blueprint.
-2. Inspect GitHub repository contents and Supabase policies/storage/functions in detail.
-3. Record final framework and auth/calendar decisions.
-4. Create a detailed implementation backlog with dependencies and acceptance tests.
-5. Only then scaffold the application and begin Phase 1.
+1. Inspect repository contents and the Supabase policies, storage buckets, functions, triggers, and grants in detail.
+2. Record the Next.js technical decision and auth username mapping design.
+3. Prepare and review the implementation backlog in `docs/IMPLEMENTATION_BACKLOG.md`.
+4. Configure only the minimum development and preview infrastructure required for Phase 1.
+5. Begin application scaffolding only after the user explicitly authorizes implementation.
+
+**Implementation boundary:** this blueprint and backlog are planning artifacts. No frontend application code, Supabase schema changes, Edge Functions, OpenAI runtime calls, PostHog instrumentation, calendar OAuth flow, music playback implementation, or deployment has been started by this planning update.
 
 **Current state:** planning and infrastructure foundation only. No frontend application, runtime OpenAI integration, PostHog instrumentation, Context7 deployment, or production deployment is claimed by this document.
