@@ -8,12 +8,14 @@ This backlog translates the finalized blueprint into ordered, reviewable work. I
 
 ## M0 discovery progress — 2026-12-05
 
+**Milestone status: CLOSED FOR TRANSITION TO M1 (conditional; not production approval).** Discovery outputs and database-level remediation evidence are complete enough to begin product design. Real authenticated API/Storage tests, Data API Dashboard exposure verification, username identity implementation decisions and formal penetration testing remain explicit carry-forward gates before application integration or production. See Section 12 of the [M0 audit](./M0_DISCOVERY_AUDIT.md#12-m0-close-out-verification--2026-12-05).
+
 The first read-only discovery pass has been completed and recorded in:
 - [Repository and Supabase audit](./M0_DISCOVERY_AUDIT.md)
 - [Next.js architecture decision](./ADR-001-NEXTJS-ARCHITECTURE.md)
 - [Information architecture and core user journeys](./INFORMATION_ARCHITECTURE_AND_JOURNEYS.md)
 
-**Progress (2026-12-05):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has had critical function/table-grant and same-owner relationship fixes applied. Expanded rollback-only synthetic-user tests passed for read isolation and bidirectional UPDATE isolation across all 16 public tables, cross-owner relationship inserts, and private music-track references. Real Storage API/session tests, DELETE/API journey checks, and formal penetration testing remain open. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; identity bridge and recovery policy remain open. Application code remains unstarted.
+**Progress (2026-12-05):** NEX-001 discovery inventory is complete for the visible default branch and accessible repository settings: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 database-level remediation and synthetic-user isolation checks are complete for the tested scope; real Auth/Data/Storage API sessions, Data API Dashboard exposure verification, DELETE-path API tests and formal penetration testing remain carry-forward gates. NEX-003 architecture ADR is documented. NEX-010 IA and journey map are a first draft to be reviewed in M1. NEX-030 username-auth threat model exists, but identity bridge and recovery policy remain open. Application code remains unstarted.
 
 
 ## Finalized decisions
@@ -49,7 +51,7 @@ The first read-only discovery pass has been completed and recorded in:
   - Framework scaffold is not created until the inventory is reviewed.
 
 ### NEX-002 — Supabase security and schema audit
-- Status: Partial — critical database remediation applied; Storage API and broader isolation verification pending
+- Status: Discovery and database remediation substantially complete; end-to-end API/session validation deferred to integration gates
 - Migrations: `20261205211453_nexora_security_hardening`, `20261205211516_nexora_security_fk_indexes`
 - Priority: P0
 - Dependencies: none
@@ -469,6 +471,8 @@ Deliver these as reviewable documentation and recommendations. Do not scaffold t
 NEX-002 is **partially complete**. The public SECURITY DEFINER RPC exposure and excessive anon/authenticated table grants have been remediated. Same-owner composite foreign keys and music track visibility guards are installed. Security and health advisors return zero lints; the performance advisor returns zero unindexed foreign-key findings. Focused rollback-only synthetic-user tests passed.
 
 Remaining NEX-002 work: real authenticated Storage API tests (including upload upsert), end-to-end Auth/session and CRUD checks, DELETE-path API checks, formal penetration testing, and continued grant audits due to the platform-managed `supabase_admin` default-privilege limitation. Database-level synthetic-user tests now pass for read and bidirectional UPDATE isolation across all 16 public tables, cross-owner relationship inserts, and private music-track references. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#11-cross-user-isolation-verification--2026-12-05).
+
+The final live snapshot confirms four migrations, RLS on all 16 public application tables, no anon table grants, no client execution of the public Auth trigger function, private owner-scoped Storage policies, and no current security/health/unindexed-FK advisor findings. Twenty unused-index notices remain informational. M0 is closed for transition to M1 only; this is not production approval. Before the first app integration, verify Data API enablement/exposed tables in the Dashboard and run real Auth, Data API, Storage and DELETE-path tests. The connected tools did not provide real authenticated end-user sessions or a Storage upload client, so these tests were not claimed as passed. See [M0 close-out](./M0_DISCOVERY_AUDIT.md#12-m0-close-out-verification--2026-12-05).
 
 The exact applied SQL is versioned in:
 - `supabase/migrations/20261205211453_nexora_security_hardening.sql`
