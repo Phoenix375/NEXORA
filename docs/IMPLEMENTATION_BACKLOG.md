@@ -13,7 +13,7 @@ The first read-only discovery pass has been completed and recorded in:
 - [Next.js architecture decision](./ADR-001-NEXTJS-ARCHITECTURE.md)
 - [Information architecture and core user journeys](./INFORMATION_ARCHITECTURE_AND_JOURNEYS.md)
 
-**Progress (2026-12-05):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has had its critical function/table-grant and same-owner relationship fixes applied, with focused rollback-only synthetic-user tests passing; Storage API and broader isolation tests remain open. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; identity bridge and recovery policy remain open. Application code remains unstarted.
+**Progress (2026-12-05):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has had critical function/table-grant and same-owner relationship fixes applied. Expanded rollback-only synthetic-user tests passed for read isolation and bidirectional UPDATE isolation across all 16 public tables, cross-owner relationship inserts, and private music-track references. Real Storage API/session tests, DELETE/API journey checks, and formal penetration testing remain open. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; identity bridge and recovery policy remain open. Application code remains unstarted.
 
 
 ## Finalized decisions
@@ -468,7 +468,7 @@ Deliver these as reviewable documentation and recommendations. Do not scaffold t
 
 NEX-002 is **partially complete**. The public SECURITY DEFINER RPC exposure and excessive anon/authenticated table grants have been remediated. Same-owner composite foreign keys and music track visibility guards are installed. Security and health advisors return zero lints; the performance advisor returns zero unindexed foreign-key findings. Focused rollback-only synthetic-user tests passed.
 
-Remaining NEX-002 work: authenticated two-user Storage API tests (including upload upsert), broader module-by-module isolation tests, and continued grant audits due to the platform-managed `supabase_admin` default-privilege limitation. A read-only check confirmed both private buckets have owner-folder SELECT/INSERT/UPDATE/DELETE policies and the required INSERT + SELECT + UPDATE policy shape for upsert; actual Storage API behaviour is not yet tested. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#10-storage-policy-verification--2026-12-05).
+Remaining NEX-002 work: real authenticated Storage API tests (including upload upsert), end-to-end Auth/session and CRUD checks, DELETE-path API checks, formal penetration testing, and continued grant audits due to the platform-managed `supabase_admin` default-privilege limitation. Database-level synthetic-user tests now pass for read and bidirectional UPDATE isolation across all 16 public tables, cross-owner relationship inserts, and private music-track references. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#11-cross-user-isolation-verification--2026-12-05).
 
 The exact applied SQL is versioned in:
 - `supabase/migrations/20261205211453_nexora_security_hardening.sql`
