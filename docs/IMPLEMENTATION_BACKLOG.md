@@ -13,7 +13,7 @@ The first read-only discovery pass has been completed and recorded in:
 - [Next.js architecture decision](./ADR-001-NEXTJS-ARCHITECTURE.md)
 - [Information architecture and core user journeys](./INFORMATION_ARCHITECTURE_AND_JOURNEYS.md)
 
-**Progress:** NEX-003 has a documented planning decision. NEX-010 has a first-pass IA and journey map. NEX-001 remains partially open because a complete recursive repository tree/settings inspection was not available from the connected GitHub actions. NEX-002 remains open and is a release blocker: public SECURITY DEFINER execution, broad client grants, same-owner relationship integrity, and username normalization require remediation and two-user verification. No code or schema changes have been made.
+**Progress (2026-12-05 follow-up):** NEX-001 has a verified visible default-branch tree and branch inventory: only `main` exists, it is not protected, and no `.github/` workflow directory is present. External Vercel linkage and non-public settings remain unverified. NEX-002 has a read-only schema/policy/storage/grant/advisor review; critical security remediation and two-user adversarial tests remain open and block application integration. NEX-003 is documented. NEX-010 has a first-pass IA and journey map. NEX-030 has a username-auth design/threat-model document; the identity bridge and recovery policy remain open. No application code or database changes have been made.
 
 
 ## Finalized decisions
@@ -151,6 +151,8 @@ The first read-only discovery pass has been completed and recorded in:
 ## Epic 3 — Authentication and user profile
 
 ### NEX-030 — Username identity design
+- Status: Design spike documented; product/technical decisions still open
+- Reference: [Username authentication design and threat model](./USERNAME_AUTH_DESIGN_AND_THREAT_MODEL.md)
 - Priority: P0
 - Dependencies: NEX-002, NEX-020
 - Tasks:
