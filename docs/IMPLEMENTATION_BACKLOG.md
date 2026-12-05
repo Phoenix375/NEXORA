@@ -23,7 +23,6 @@ The first read-only discovery pass has been completed and recorded in:
 - Calendar: one-way export from NEXORA to Google Calendar; NEXORA remains the source of truth.
 - AI: OpenAI first through a provider abstraction.
 - Product analytics: PostHog runtime integration, subject to privacy/consent design.
-- Context7: development-time documentation tool only.
 - Source control: GitHub.
 - Backend: existing dedicated NEXORA Supabase project `aqdaucnsyznmtlijswem`.
 - Hosting: Vercel previews and approved production releases.
@@ -378,16 +377,6 @@ The first read-only discovery pass has been completed and recorded in:
   - Tracking respects consent/opt-out.
   - No sensitive content is sent as event properties.
 
-### NEX-073 — Context7 development workflow
-- Priority: P1
-- Dependencies: NEX-003
-- Tasks:
-  - Use Context7 for current library/framework documentation during implementation.
-  - Prefer official documentation for security-sensitive or ambiguous API behaviour.
-  - Record relevant version assumptions in technical notes.
-- Acceptance:
-  - Context7 is not included as a production dependency.
-  - Build remains functional if Context7 is unavailable.
 
 ## Epic 8 — Music library and playback
 
