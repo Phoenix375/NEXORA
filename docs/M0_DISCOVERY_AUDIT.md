@@ -117,7 +117,7 @@ Several tables have an independent `user_id` plus a foreign key to a parent reco
 7. Verify private Storage access and upsert semantics.
 8. Only then approve the Supabase foundation for application integration.
 
-**No remediation was applied during this audit.**
+**At the time of the initial audit, no remediation had been applied.**
 
 ## 7. Limitations and open checks
 
@@ -163,3 +163,65 @@ A second read-only pass was completed against the live project and default GitHu
 - NEX-030: username authentication design/threat model exists; implementation-level identity bridge and recovery policy remain open.
 
 **Boundary remains unchanged:** this was a read-only audit. No SQL mutation, migration, policy/grant change, function change, application code, secret, OAuth setup or deployment was performed.
+
+
+## 9. Security remediation applied — 2026-12-05 21:17 UTC
+
+This section supersedes the pre-remediation status above. The following changes were applied to the dedicated NEXORA Supabase project and recorded as migrations in GitHub:
+
+- `20261205211453_nexora_security_hardening`
+- `20261205211516_nexora_security_fk_indexes`
+
+### Changes applied
+
+1. **Function execution**
+   - Revoked `PUBLIC`, `anon`, and `authenticated` execution on functions in the exposed `public` schema.
+   - `public.handle_new_user()` remains SECURITY DEFINER because the Auth insert trigger needs to create profile and preferences rows across RLS boundaries. Its empty search path remains set, and it is no longer callable as a client RPC.
+   - The music visibility helper is in the non-exposed `private` schema, is SECURITY INVOKER, and is not directly executable by client roles.
+
+2. **Table grants**
+   - Removed all existing table grants from `anon` and `authenticated`, then granted authenticated CRUD on the app tables.
+   - Profile deletion is not granted directly; account deletion must use the controlled Auth lifecycle.
+   - Anonymous clients have no direct table privileges. Authenticated clients have no TRUNCATE, TRIGGER, or REFERENCES privileges.
+
+3. **Ownership integrity**
+   - Added composite unique keys and same-owner foreign keys across course/topic/material/question, assessment attempt/response, AI conversation/message, and task relationships.
+   - Kept original single-column foreign keys so their existing cascade and set-null deletion behaviour is preserved.
+   - Added music relationship guards so playlists, sources, and playback events can reference a user's own private tracks or public tracks, but not another user's private track.
+   - Added a check preventing private music tracks without an owner.
+
+4. **Username uniqueness**
+   - Added a case-insensitive unique index on trimmed usernames.
+   - Username remains nullable intentionally. The signup/authentication identity bridge, character policy, and recovery policy are not yet approved, so making it NOT NULL now would break signup without a complete username registration flow.
+
+5. **Foreign-key indexes**
+   - Added indexes for all foreign keys identified by the advisor after the new ownership constraints were installed.
+
+### Verification results
+
+- Security advisor: **0 lints**.
+- Health advisor: **0 lints**.
+- Performance advisor: **0 unindexed foreign-key findings**.
+- Performance advisor still reports 33 unused indexes. The project is new and its tables are empty outside rollback tests; these indexes are not being removed without workload evidence.
+- Privilege checks confirm:
+  - `anon` cannot select from app tables.
+  - `anon` and `authenticated` cannot execute `handle_new_user()`.
+  - `authenticated` cannot TRUNCATE app tables.
+- Rollback-only synthetic-user tests confirm:
+  - The Auth user-created trigger still creates profile and preference rows.
+  - A cross-owner course/topic relationship is rejected.
+  - A playlist cannot include another user's private track.
+  - A user can create their own course/topic/material relationships.
+  - A user's own private track and a public track can be referenced in playlists.
+  - User B cannot read User A's course; User B can still create their own course.
+- Test rows were rolled back. No test accounts or test content were retained.
+
+### Remaining limitations and release gates
+
+- Storage's two-user upload/download/upsert behaviour has not yet been exercised through real Storage API sessions.
+- Full two-user tests for every module and formal penetration testing remain outstanding.
+- Username is not yet required and no username-to-Auth identity mapping exists. NEX-030 remains a design/implementation spike.
+- Default privileges for future objects created by `postgres` in `public` were tightened. The connected database role cannot alter `supabase_admin`'s default privileges (the role membership check is false and the attempted change was denied). Existing app objects are secured; until this platform-managed default is addressed, create future app schema objects through the recorded postgres-owned migrations and audit grants after each migration.
+- No application code, Edge Functions, secrets, OAuth configuration, or deployment were created.
+
+**Current assessment:** the previously confirmed public-function and broad-table-grant blockers are remediated. Database-enforced ownership checks and music visibility guards are installed and the focused synthetic-user checks passed. NEX-002 remains partially open for Storage API tests, wider per-module isolation tests, and the platform-managed default-privilege limitation. Do not mark the whole product security-ready or production-ready yet.
