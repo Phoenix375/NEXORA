@@ -225,3 +225,37 @@ This section supersedes the pre-remediation status above. The following changes 
 - No application code, Edge Functions, secrets, OAuth configuration, or deployment were created.
 
 **Current assessment:** the previously confirmed public-function and broad-table-grant blockers are remediated. Database-enforced ownership checks and music visibility guards are installed and the focused synthetic-user checks passed. NEX-002 remains partially open for Storage API tests, wider per-module isolation tests, and the platform-managed default-privilege limitation. Do not mark the whole product security-ready or production-ready yet.
+
+
+## 10. Storage policy verification — 2026-12-05
+
+A further read-only inspection was completed against the live Storage catalog and current Supabase security checks.
+
+### Confirmed configuration
+
+- `nexora-avatars` and `nexora-materials` are both private buckets (`public=false`).
+- Avatar limit: 5 MiB; allowed MIME types: JPEG, PNG and WebP.
+- Materials limit: 50 MiB; allowed MIME types: PDF, DOC, DOCX, plain text, PNG and JPEG.
+- Both buckets have authenticated-user policies for SELECT, INSERT, UPDATE and DELETE.
+- Each policy constrains the first object path segment to the current `auth.uid()`; UPDATE has both USING and WITH CHECK ownership predicates.
+- The INSERT, SELECT and UPDATE policy combination is present for each bucket, which is the required policy shape for Storage upload upsert.
+- A fresh Supabase security-issues query returned no security findings (check status: complete).
+
+### What this does and does not prove
+
+This confirms the database-side policy configuration is structurally consistent with private per-user storage and the documented INSERT + SELECT + UPDATE requirements for upsert. It does **not** prove end-to-end Storage API behaviour: no authenticated sessions were available through the connected tools to perform real uploads, downloads, overwrites, cross-user denial checks, or MIME/size rejection tests. No service-role key was used, no test accounts were created, and no storage objects were written.
+
+Supabase's current Storage documentation confirms that uploads require INSERT and upsert additionally requires SELECT and UPDATE. It also distinguishes private object access from public-bucket access. Reference: https://supabase.com/docs/guides/storage/security/access-control
+
+### Remaining NEX-002 gates
+
+1. Run two real authenticated test users through Storage API tests:
+   - User A upload/read/update/delete in their own UUID folder.
+   - User B denied read/update/delete of User A's object.
+   - User B denied writing into User A's UUID folder.
+   - Same-path upsert succeeds for the owner and fails for the other user.
+   - Disallowed MIME types and files over bucket limits are rejected.
+2. Run broader cross-user isolation tests for every application module.
+3. Continue to audit grants on every future migration while the connected role cannot modify platform-managed `supabase_admin` default privileges.
+
+**Updated assessment:** Storage policy configuration has passed a read-only structural review, but Storage API isolation/upsert testing remains unverified. NEX-002 remains partial; this is not production approval.
