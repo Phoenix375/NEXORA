@@ -468,7 +468,7 @@ Deliver these as reviewable documentation and recommendations. Do not scaffold t
 
 NEX-002 is **partially complete**. The public SECURITY DEFINER RPC exposure and excessive anon/authenticated table grants have been remediated. Same-owner composite foreign keys and music track visibility guards are installed. Security and health advisors return zero lints; the performance advisor returns zero unindexed foreign-key findings. Focused rollback-only synthetic-user tests passed.
 
-Remaining NEX-002 work: real two-user Storage API tests (including upload upsert), broader module-by-module isolation tests, and resolution/documentation of the platform-managed `supabase_admin` default-privilege limitation. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#9-security-remediation-applied--2026-12-05-2117-utc).
+Remaining NEX-002 work: authenticated two-user Storage API tests (including upload upsert), broader module-by-module isolation tests, and continued grant audits due to the platform-managed `supabase_admin` default-privilege limitation. A read-only check confirmed both private buckets have owner-folder SELECT/INSERT/UPDATE/DELETE policies and the required INSERT + SELECT + UPDATE policy shape for upsert; actual Storage API behaviour is not yet tested. See [M0 Discovery Audit](./M0_DISCOVERY_AUDIT.md#10-storage-policy-verification--2026-12-05).
 
 The exact applied SQL is versioned in:
 - `supabase/migrations/20261205211453_nexora_security_hardening.sql`
