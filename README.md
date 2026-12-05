@@ -32,7 +32,6 @@ A multi-course learning platform designed to bring course materials, assessments
 - Deployment: Vercel previews and production
 - OpenAI API: server-side AI capabilities through Supabase Edge Functions
 - PostHog: privacy-conscious product analytics
-- Context7: development-time documentation support (not a runtime dependency)
 - Figma and Canva: design and visual asset workflows
 - Google Calendar: optional study calendar synchronization
 
