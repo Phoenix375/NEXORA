@@ -122,7 +122,6 @@ Product principles:
 - **GitHub:** code, migrations, documentation, review, and immutable change history.
 - **Vercel:** preview deployments for milestones and approved production deployment.
 - **Figma and Canva:** design collaboration and visual assets.
-- **Context7:** development-time documentation lookup; not a deployed application dependency.
 
 ### 3.2 Recommended application approach
 
@@ -194,11 +193,6 @@ Keep domain logic out of presentation components. Organize by product domain (au
 - Validate terms, availability, autoplay restrictions, embeds, and rights before implementation.
 
 ### Development tools
-
-#### Context7
-- Used during implementation to retrieve current documentation for frameworks and libraries.
-- Not bundled in the application, not a production dependency, and does not need a NEXORA runtime secret.
-- It complements official vendor documentation; it does not replace testing.
 
 #### Figma and Canva
 - Figma is the design source for agreed screens/components where used.
@@ -284,7 +278,6 @@ Gate: explicit production approval.
 |---|---|---|---|
 | OpenAI API | NEXORA AI features | API account, billing/limits, key stored as Supabase secret | Yes |
 | PostHog | Product analytics | Workspace/project, region, project key, privacy/event policy | Yes |
-| Context7 | Current developer documentation | Development-tool access | No |
 | Google Calendar | Study task sync | OAuth app, scopes, redirect URLs, server-side token storage | Optional |
 | Figma | Interface design | Connected workspace and approved design files | No |
 | Canva | Brand/visual assets | Connected workspace and approved assets | No |
@@ -319,4 +312,4 @@ The following remain implementation decisions to resolve during the relevant pha
 
 **Implementation boundary:** this blueprint and backlog are planning artifacts. No frontend application code, Supabase schema changes, Edge Functions, OpenAI runtime calls, PostHog instrumentation, calendar OAuth flow, music playback implementation, or deployment has been started by this planning update.
 
-**Current state:** planning and infrastructure foundation only. No frontend application, runtime OpenAI integration, PostHog instrumentation, Context7 deployment, or production deployment is claimed by this document.
+**Current state:** planning and infrastructure foundation only. No frontend application, runtime OpenAI integration, PostHog instrumentation, calendar OAuth flow, or production deployment is claimed by this document.
