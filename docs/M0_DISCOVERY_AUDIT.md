@@ -259,3 +259,32 @@ Supabase's current Storage documentation confirms that uploads require INSERT an
 3. Continue to audit grants on every future migration while the connected role cannot modify platform-managed `supabase_admin` default privileges.
 
 **Updated assessment:** Storage policy configuration has passed a read-only structural review, but Storage API isolation/upsert testing remains unverified. NEX-002 remains partial; this is not production approval.
+
+
+## 11. Cross-user isolation verification — 2026-12-05
+
+A broader database-level adversarial pass was run against the live NEXORA project using two disposable synthetic Auth identities. All setup, test mutations and rows were enclosed in transactions and rolled back. No real user accounts or persistent test data were created.
+
+### Coverage and results
+
+- Confirmed RLS is enabled on all 16 public application tables.
+- Exercised authenticated-user visibility for both synthetic users across profiles, preferences, courses, topics, study materials, questions, assessment attempts/responses, AI conversations/messages, study tasks, music playlists/membership/sources/playback events and music tracks.
+- Both users saw only their own private rows in each user-owned table. Each could see their own private music track; public music catalogue visibility remained available.
+- Bidirectional UPDATE attempts across all 16 tables were asserted to affect zero rows when targeting the other user's records.
+- Cross-owner INSERT attempts were asserted to fail for topic/course, material/course/topic, question/course, attempt/course, response/attempt/question, AI conversation/course, AI message/conversation, and task/course relationships.
+- Cross-user private music-track references were rejected for playlist membership, source records and playback events.
+- A fresh Supabase issue check completed: no security or health findings were returned. Performance findings are informational unused-index notices only (20 at this check); no unindexed-FK or security finding was reported in this run.
+- Explicit cleanup query confirmed zero remaining synthetic Auth users and zero synthetic course rows. Test transactions ended with ROLLBACK.
+
+### Interpretation and limitations
+
+These are database-level tests that simulate authenticated roles and JWT subject claims inside PostgreSQL transactions. They provide stronger evidence than policy inspection alone, but are not a substitute for end-to-end requests using real Supabase Auth sessions and the public Data/Storage APIs.
+
+Still outstanding:
+1. Real authenticated Storage API tests for upload, download, overwrite/upsert, cross-user denial, and MIME/size enforcement.
+2. End-to-end API tests for Auth/session lifecycle and representative CRUD journeys.
+3. DELETE-path checks through authenticated API sessions, plus formal penetration testing before production.
+4. The platform-managed `supabase_admin` default-privilege limitation: keep auditing grants after every migration until it is resolved.
+5. Username identity mapping, signup/login and recovery policy remain unimplemented.
+
+**Updated assessment:** Database-level read isolation, bidirectional update isolation, key same-owner relationship constraints, and private music-track visibility have passed rollback-only synthetic-user tests. NEX-002 remains **partially complete**, not production-approved. Do not claim formal security certification.
