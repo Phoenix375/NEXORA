@@ -1,0 +1,129 @@
+# NEXORA M0 — Repository and Supabase Discovery Audit
+
+**Audit date:** 2026-12-05  
+**Scope:** Read-only discovery; no application code, schema, policy, secret, integration, or deployment changes.  
+**Repository:** https://github.com/Phoenix375/NEXORA  
+**Supabase project:** `aqdaucnsyznmtlijswem` (NEXORA, eu-west-1)
+
+## Executive summary
+
+The dedicated NEXORA Supabase project is active and contains a useful initial schema foundation. The GitHub default branch is `main`; the repository API reports size 0 and GitHub code searches for `package.json`, `next.config`, and workflow paths returned no indexed matches. The repository therefore appears documentation-only at this point, but a complete recursive tree listing was not available through the connected GitHub actions during this audit. Do not treat absence from code search as proof that no files exist on every ref.
+
+The database is **not yet approved as implementation-ready**. Supabase's security linter identified a callable public SECURITY DEFINER function. SQL inspection also found broad table grants, and schema relationships need stronger same-owner integrity. These should be remediated and verified before exposing the database to a client application.
+
+## 1. GitHub inventory
+
+- Repository: `Phoenix375/NEXORA`
+- Visibility: public
+- Default branch: `main`
+- Branch search returned `main` only.
+- Repository metadata reported size 0.
+- README, development blueprint and implementation backlog are present on `main`.
+- Code searches for `package.json`, `next.config` and workflow paths returned no indexed matches.
+- No Next.js application source, package manager, lockfile, CI workflow or deployment workflow was verified.
+- GitHub connector reports repository permissions including push/admin in its repository metadata; this is not a claim that every repository setting has been inspected.
+
+**Conclusion:** Treat the repository as planning/documentation-first. Before scaffolding, obtain a complete recursive tree inventory and inspect repository Actions, rulesets/branch protection, environments, and Vercel linkage. Preserve any existing assets if discovered.
+
+## 2. Supabase project baseline
+
+- Project: `NEXORA`
+- Ref: `aqdaucnsyznmtlijswem`
+- Region: `eu-west-1`
+- Status: `ACTIVE_HEALTHY`
+- PostgreSQL: 17.12
+- Migrations:
+  - `20261205193409_nexora_core_foundation`
+  - `20261205193418_nexora_music_and_preferences_rls_fix`
+- Public tables reported with RLS enabled; inspected tables reported zero rows at audit time.
+- No Edge Functions are deployed.
+- Two private Storage buckets exist:
+  - `nexora-avatars`: 5 MiB limit; JPEG, PNG, WebP.
+  - `nexora-materials`: 50 MiB limit; PDF, DOC, DOCX, plain text, PNG, JPEG.
+- Both buckets have owner-folder policies for authenticated users covering read/insert/update/delete.
+- No public views were returned by the initial catalog query.
+- Eight timestamp-update triggers were found across profiles, courses, materials, questions, assessment responses, AI conversations, study tasks and music playlists.
+
+## 3. Security findings
+
+### SEC-01 — Publicly executable SECURITY DEFINER function
+**Severity: High / must fix before public application access**
+
+Supabase security checks report that `public.handle_new_user()` is executable by `anon` and `authenticated`. It is a SECURITY DEFINER trigger function that creates profile and preference rows. Its function ACL includes PUBLIC/anon/authenticated execution. The Supabase linter reports both anonymous and authenticated execution warnings and identifies the function as callable through the Data API RPC route.
+
+**Required remediation:** Revoke direct execution from PUBLIC, anon and authenticated; retain only the trigger's required execution path. Keep it in a non-exposed schema if appropriate. Review its trigger binding and ownership, then run Supabase security advisors and verify the RPC is no longer callable. Do not change the function's security mode casually: the trigger may legitimately need elevated rights to create a profile row.
+
+### SEC-02 — Broad grants to anon and authenticated
+**Severity: High / must fix before public application access**
+
+Catalog inspection shows `anon` and `authenticated` have broad privileges on all 16 public tables, including DELETE, INSERT, SELECT, UPDATE, TRIGGER, REFERENCES and TRUNCATE. RLS controls row-level operations but does not protect against TRUNCATE. Anonymous roles currently have no matching policies on most user-owned tables, but broad grants are still unnecessary exposure and make future policy mistakes more dangerous.
+
+**Required remediation:** Revoke unnecessary privileges from `anon` across user-owned tables; grant only the minimum operations required to `authenticated`. Explicitly remove TRUNCATE, TRIGGER and REFERENCES from client roles unless a reviewed use case requires them. Preserve only deliberate public catalogue read access, if required, with a narrowly scoped policy. Verify Data API access and RLS after changes.
+
+### SEC-03 — Cross-owner relationship integrity is not enforced by foreign keys
+**Severity: High / must fix before multi-user use**
+
+RLS policies generally scope rows by their own `user_id`, but several foreign keys reference only a parent row ID. Examples include topics→courses, materials→courses/topics, questions→courses/topics/materials, responses→attempts/questions, AI messages→conversations, and music sources/playlists→tracks. A valid foreign key proves that the parent exists; it does not prove that the parent and child have the same owner. A user could potentially create an owned child row that points at another user's parent if they obtain its identifier.
+
+**Required remediation:** Add database-enforced same-owner relationship integrity (for example composite unique keys and composite foreign keys that include owner IDs, or carefully designed transactional server-side operations with equivalent guarantees). Audit all child relationships, including playlist membership and AI messages. Test with two separate users attempting cross-owner inserts, updates and reads. Do not rely on UI filtering.
+
+### SEC-04 — Username field does not yet meet finalized login requirements
+**Severity: High / blocks username-auth implementation**
+
+`profiles.username` is nullable, has a simple case-sensitive UNIQUE constraint and a 3–32 character length check. This does not enforce normalized, case-insensitive uniqueness and does not ensure every account has a username. The current profile creation trigger does not populate username.
+
+**Required remediation:** Design a private username-to-auth-identity mapping and normalized username policy. Require usernames at the appropriate signup stage, enforce case-insensitive uniqueness at the database layer, and prevent anonymous clients from reading the mapping. Login resolution must be server-side, rate-limited, and return generic failure messages that do not disclose whether a username exists. Keep email private for recovery/verification only.
+
+### SEC-05 — Authenticated child rows can disagree with parent ownership
+**Severity: High / overlaps SEC-03**
+
+Several tables have an independent `user_id` plus a foreign key to a parent record. RLS policies check the child's `user_id` but do not visibly verify the parent row's owner in the policy predicate. This includes assessment responses and attempts, messages and conversations, and topic/material/question relationships. This is a concrete authorization and integrity review item, not proof that an exploit has been executed.
+
+**Required remediation:** Implement same-owner constraints and explicit ownership checks in privileged operations; test cross-user IDOR/BOLA cases.
+
+## 4. Storage and schema observations
+
+- Storage buckets are private (`public=false`).
+- Object policies constrain the first folder segment to the authenticated user's UUID.
+- Upload replacement/upsert behaviour should be verified because Storage upsert requires INSERT + SELECT + UPDATE.
+- Materials bucket allows common document/image formats but not spreadsheets or PowerPoint yet; confirm product requirements before expanding MIME types.
+- Course/topic/material/question/attempt/response tables contain useful initial structure, including question verification status, objective/theory type, difficulty, answer keys, rubrics, response snapshots and AI marking metadata.
+- `profiles.username` is nullable and case-sensitive unique as described above.
+- Course/topic ownership and all foreign-key relationships need same-owner validation.
+- The audit has not yet exercised real authenticated user sessions or run two-user adversarial tests.
+
+## 5. Supabase advisor results
+
+### Security
+- Two warnings, both for `public.handle_new_user()` being executable as SECURITY DEFINER by anonymous and authenticated roles.
+- No claim of a clean security certification is made.
+
+### Performance
+- 17 unindexed foreign-key findings were reported.
+- 11 indexes were reported unused at audit time. Since the database is empty/new, unused-index findings are expected to be provisional; do not delete them without workload evidence.
+- Prioritize indexes based on actual query patterns and foreign-key delete/update behaviour during implementation.
+
+### Health
+- No health lints were returned in the current check.
+
+## 6. Required remediation sequence
+
+1. Review and tighten public function execution privileges.
+2. Review and narrow table grants, especially TRUNCATE/TRIGGER/REFERENCES and anon access.
+3. Design and implement same-owner relationship integrity for every child/parent relation.
+4. Finalize normalized username storage and secure server-side login resolution.
+5. Run Supabase security advisors again and record the results.
+6. Run two-user RLS/IDOR tests for courses, topics, materials, questions, attempts, responses, AI conversations/messages, tasks and music.
+7. Verify private Storage access and upsert semantics.
+8. Only then approve the Supabase foundation for application integration.
+
+**No remediation was applied during this audit.**
+
+## 7. Limitations and open checks
+
+- Full recursive GitHub tree and repository settings were not available from the connected GitHub actions used in this pass.
+- Data API exposed-schema configuration was not independently confirmed.
+- No test users were created; no adversarial user-session tests were run.
+- No Edge Functions exist yet, so runtime AI/calendar/auth flows cannot be reviewed.
+- Google Calendar OAuth, PostHog, OpenAI runtime and music playback remain unconfigured/unverified.
+- This is a read-only discovery audit, not a penetration test or formal security certification.
