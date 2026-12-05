@@ -32,7 +32,7 @@ The first read-only discovery pass has been completed and recorded in:
 - **P0** — required before the first usable release or before dependent work.
 - **P1** — required for the complete initial product scope.
 - **P2** — later enhancement after core workflows are stable.
-- All items are **Not started**. No code or schema change is implied by listing a task.
+- Each task must carry its actual status. Planning entries do not imply authorization; the two database remediation migrations recorded below are the separately authorized exception. Application implementation remains unstarted.
 
 ## Epic 0 — Discovery and technical audit
 
