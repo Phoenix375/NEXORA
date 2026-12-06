@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 
 type IconName = "home" | "book" | "materials" | "objective" | "theory" | "reports" | "solutions" | "music" | "settings" | "help" | "search" | "sun" | "moon" | "cloud" | "chevron" | "arrow" | "close" | "calendar" | "clock" | "send" | "play" | "menu" | "activity" | "sparkle" | "user";
 
@@ -80,9 +81,8 @@ export default function DashboardPage() {
 
           <div className="dashboard-grid">
             <div className="main-column">
-              <section className="hero">
-                <div className="hero-content"><span className="eyebrow">YOUR LEARNING SPACE</span><h2>Your learning journey</h2><p>Courses, resources and next steps — all in one place.</p><button className="hero-link" onClick={() => navClick("My Courses")}>Explore my courses <Icon name="arrow" size={15}/></button></div>
-                <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-cap"><span>✦</span></div><div className="hero-glow"/>
+              <section className="hero" aria-label="Your learning space">
+                <Image className="hero-artwork" src={dark ? "/dashboard-hero-dark.png" : "/dashboard-hero-light.png"} alt="Your learning journey. Courses, resources and next steps — all in one place." fill priority sizes="(max-width: 1100px) 100vw, 800px"/>
               </section>
 
               <section className="panel courses-panel">
