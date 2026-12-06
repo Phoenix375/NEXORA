@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 
 type IconName = "home" | "book" | "materials" | "objective" | "theory" | "reports" | "solutions" | "music" | "settings" | "help" | "search" | "sun" | "moon" | "cloud" | "chevron" | "arrow" | "close" | "calendar" | "clock" | "send" | "play" | "menu" | "activity" | "sparkle" | "user";
@@ -44,6 +44,16 @@ const navGroups: { label?: string; items: { label: string; icon: IconName; activ
 
 export default function DashboardPage() {
   const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("nexora-theme");
+    if (savedTheme === "dark") setDark(true);
+    if (savedTheme === "light") setDark(false);
+  }, []);
+  const toggleTheme = () => setDark(current => {
+    const next = !current;
+    window.localStorage.setItem("nexora-theme", next ? "dark" : "light");
+    return next;
+  });
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -68,7 +78,7 @@ export default function DashboardPage() {
         <header className="topbar">
           <label className="searchbox"><Icon name="search" size={17}/><input aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
           <div className="top-actions">
-            <button className="theme-switch" aria-label="Toggle theme" onClick={() => setDark(v => !v)}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{dark ? "Dark" : "Light"}</span></button>
+            <button className="theme-switch" aria-label="Toggle theme" aria-pressed={dark} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{dark ? "Dark" : "Light"}</span></button>
             <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
             <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
             <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>S</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>Student profile</strong><span>Account details will appear after sign-in is connected.</span><button onClick={() => setNotice("Account settings are part of the authenticated account milestone.")}>Account settings</button><button onClick={() => setNotice("Sign-in and account switching will be enabled with Supabase Auth.")}>Switch account</button></div>}</div>
