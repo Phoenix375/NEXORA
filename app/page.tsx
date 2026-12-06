@@ -87,7 +87,7 @@ export default function DashboardPage() {
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you're enrolled in a course, you’ll find its materials and learning activities here.</p></div>
+                <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you’ll find its materials and learning activities here.</p></div>
               </section>
 
               <section className="panel activity-panel">
@@ -99,7 +99,7 @@ export default function DashboardPage() {
             <div className="side-column">
               <section className="panel deadlines-panel">
                 <div className="panel-head"><h2>Upcoming Deadlines</h2><button className="text-link" onClick={() => setDeadlineOpen(true)}>View all <Icon name="arrow" size={14}/></button></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You're all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>
+                <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>
               </section>
 
               <section className="panel tutor-panel">
