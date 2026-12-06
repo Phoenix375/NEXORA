@@ -41,4 +41,4 @@ See [Development Blueprint](docs/DEVELOPMENT_BLUEPRINT.md) for product scope, ar
 
 ## Status
 
-Infrastructure foundation initialized. The development blueprint is drafted for approval. Application implementation has not started.
+Infrastructure foundation initialized. The approved Dashboard is under implementation on the `feat/dashboard-m1` branch. The implementation is not yet verified or deployed.
