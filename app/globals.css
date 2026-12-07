@@ -30,9 +30,9 @@
   right:0!important;
   width:64%!important;
   height:100%!important;
-  object-fit:cover;
+  object-fit:contain;
   object-position:right center;
-  opacity:.82;
+  opacity:.92;
 }
 .hero::after{
   content:"";
