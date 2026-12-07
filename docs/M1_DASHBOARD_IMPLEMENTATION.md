@@ -9,7 +9,7 @@
 - Next.js App Router and TypeScript foundation.
 - Dashboard shell with fixed sidebar and sticky top navigation.
 - Responsive dashboard layout and theme toggle.
-- Universal learning banner using the approved Figma dark/light artwork variants (`public/dashboard-hero-dark.png`, `public/dashboard-hero-light.png`).
+- Universal learning banner using the approved Figma dark/light artwork variants (`public/dashboard-hero-dark.png`, `public/dashboard-hero-light.png`), with shared HTML copy, theme-specific text contrast, and a right-aligned artwork crop that preserves the full banner composition.
 - Courses and Recent Activity empty states (no fabricated records).
 - Upcoming Deadlines empty state and side-panel interaction.
 - AI Tutor prompt field and suggested prompt chips, with explicit not-connected feedback.
