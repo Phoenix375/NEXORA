@@ -1,99 +1,92 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Proposed design for review; not implemented  
-**Date:** 2026-12-05  
-**Scope:** Design only. No schema, function, policy, secret, or application changes.
+**Status:** Product policies approved; identity-bridge implementation spike in progress  
+**Updated:** 2026-12-07  
+**Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
-## 1. Confirmed product decision
+## 1. Approved product policies
 
-- Users sign in with a username and password, not an email address.
-- Usernames are normalized and unique without case sensitivity.
-- An email address may be collected privately for verification and account recovery if that recovery method is enabled; it is not the sign-in identifier or a public profile field.
-- The browser must never query a username-to-email or username-to-auth-identity mapping directly.
-- Authentication failures must not reveal whether a username exists.
+- Users sign in with a username and password, never with their email address as the public sign-in identifier.
+- A private recovery email is mandatory at registration and must be verified before email-based recovery is enabled.
+- Usernames are case-insensitive and unique.
+- Username policy for the initial release: ASCII letters and digits plus underscore; 3–32 characters; normalize to lowercase; trim surrounding whitespace; no Unicode confusables. This matches the existing profile length constraint and case-insensitive uniqueness index, but the stricter allowed-character rule must be enforced consistently at the application and database boundary.
+- Username changes are not supported in the initial release. Revisit only after a secure re-authentication and audit workflow is designed.
+- MFA is a later security milestone, not a launch blocker. The architecture must not prevent adding it.
+- Account switching always signs out the current account before authenticating another account; accounts are never implicitly merged.
+- The private recovery email must never appear in public profile output, browser username lookup responses, analytics, or logs.
 
-## 2. Recommended high-level flow
+## 2. Authentication architecture under evaluation
 
-Use a trusted server-side authentication endpoint (initially a Supabase Edge Function) as the only username-resolution boundary.
+Supabase password authentication natively accepts an email address or phone number, not a username. NEXORA therefore requires a trusted server-side username-resolution boundary.
 
-1. Browser submits username and password over HTTPS to the endpoint.
-2. Endpoint validates input shape and normalizes the username using one documented rule (trim permitted outer whitespace; Unicode policy and allowed characters must be explicitly decided; case-fold consistently).
-3. Endpoint applies layered abuse controls before lookup: per-IP and per-username throttles, progressive delay, monitoring, and CAPTCHA or challenge after suspicious activity.
-4. Endpoint resolves the normalized username through a private mapping that is not exposed through the public Data API.
-5. Endpoint authenticates against Supabase Auth using the mapped identity and submitted password.
-6. Endpoint returns only the session result required by the supported Supabase client flow. It never returns the mapped email or internal lookup details.
-7. Browser establishes and refreshes the session using the supported Supabase SSR/browser session pattern. Server-rendered routes verify the session and authorization independently.
+The selected application architecture is Next.js App Router with Supabase SSR cookie-based sessions (PKCE flow). The exact identity bridge is still subject to a short compatibility spike. Do not assume that an Edge Function can safely establish Next.js SSR cookies directly.
 
-The endpoint must return the same public error shape and broadly comparable response behaviour for unknown usernames and incorrect passwords. Do not log passwords, raw tokens, mapped emails, or full authentication request bodies.
+Candidate flow to validate:
 
-## 3. Identity storage options — decision still required
+1. Browser submits username and password over HTTPS to a trusted NEXORA endpoint.
+2. Endpoint validates request size and input shape, normalizes the username, and applies abuse controls.
+3. A private, non-exposed mapping resolves the normalized username to the Supabase Auth identity.
+4. The trusted endpoint authenticates using the supported Supabase Auth password flow.
+5. The resulting session is handed to the Next.js application using a documented, supported flow; private email and lookup details are never returned.
+6. Next.js establishes/refreshes the session using the supported SSR cookie pattern, and protected server routes independently verify the authenticated user.
+7. All database reads and writes remain scoped to the authenticated user; RLS is a second line of defence.
 
-Supabase password sign-in is natively email/phone oriented, so username login requires a deliberate identity bridge. Two viable approaches need a short implementation spike before choosing:
+The spike must compare:
+- A Next.js server route using a narrowly scoped server-only identity lookup and supported Auth APIs.
+- A Supabase Edge Function that returns a standard session result for the Next.js client to establish using the supported SSR/browser session pattern.
 
-### Option A — Private username-to-auth-user mapping
+Choose the simplest supported option that does not expose private email, service credentials, or identity mappings. Do not invent a custom token format or persist access/refresh tokens in local storage.
 
-- Store normalized username and Supabase Auth user ID in a private, non-exposed schema/table.
-- Resolve username to Auth user ID server-side.
-- Determine a safe supported way to authenticate the password without disclosing or returning a private email to the client. Confirm the current Supabase Auth API supports the selected server-side flow before implementation.
-- Keep the mapping inaccessible to anon/authenticated table clients and protect it with strict function privileges.
+## 3. Signup and recovery
 
-### Option B — Private username-to-auth-email mapping
+- Registration reserves the normalized username atomically; concurrent attempts cannot claim the same username.
+- The recovery email is verified before account recovery is enabled.
+- Verification and password-reset responses must not disclose whether a username or email exists.
+- Password reset must use a verified private recovery address and a one-time expiring token.
+- Account deletion must revoke sessions, remove or anonymize owned records according to an approved retention policy, and release the username only after the deletion workflow is complete.
+- Do not create real user accounts or use the product owner's personal details for tests without explicit instruction.
 
-- Store normalized username and the Auth email identity in a private, non-exposed mapping.
-- The server resolves the username and calls the supported password sign-in flow using the mapped email and supplied password.
-- The mapped email must never be returned to the browser, included in logs, or exposed through an RPC.
-- This is only acceptable if the Edge Function can safely return the resulting session and the selected Supabase SSR flow can consume it without brittle custom token handling.
-
-**Do not implement either option until the spike verifies current Supabase Auth behaviour, cookie/session handling, password reset, email verification, and account deletion end-to-end.** Do not use a predictable synthetic email address as a shortcut without a documented recovery and enumeration analysis.
-
-## 4. Signup, recovery, and account lifecycle
-
-- Signup reserves the normalized username atomically; concurrent attempts must not create duplicates.
-- Username format, minimum/maximum length, reserved names, Unicode handling, and rename policy must be documented before schema design.
-- If a private recovery email is required, verify it before enabling email-based recovery. If it is optional, define an equally safe recovery route before launch.
-- Password reset must not reveal whether a username or email exists.
-- Username changes require re-authentication, uniqueness checks, audit logging, and protection against account takeover.
-- Account deletion must revoke sessions, remove or anonymize owned records according to the retention policy, and release the username only after the deletion workflow is complete.
-- Switching accounts means sign out and authenticate the other account; never merge accounts implicitly.
-
-## 5. Threat model and controls
+## 4. Abuse prevention and threat controls
 
 | Threat | Required control |
 |---|---|
 | Username enumeration | Generic errors, private mapping, response normalization, rate limits |
-| Brute-force/password spraying | Per-IP and per-identity throttles, progressive delay, challenge, alerting |
-| Credential stuffing | Abuse detection, breached-password policy where feasible, MFA/passkey roadmap |
-| Mapping-table disclosure | Private schema, no client grants, narrowly scoped server function |
-| SQL injection | Parameterized queries; strict input validation; no string-built SQL |
+| Brute-force/password spraying | Per-IP and per-normalized-identity throttles, progressive delay, challenge/alerting when suspicious |
+| Credential stuffing | Abuse detection, breached-password policy where feasible, MFA roadmap |
+| Mapping-table disclosure | Private schema, no anon/authenticated table grants, narrowly scoped server access |
+| SQL injection | Parameterized queries; strict input validation |
 | Account takeover through recovery | Verified recovery channel, one-time expiring tokens, re-authentication for sensitive changes |
 | Session theft | HTTPS, secure HttpOnly cookies where applicable, short-lived access tokens, refresh-token rotation/revocation |
 | CSRF | SameSite cookie policy and CSRF/origin checks for cookie-authenticated mutations |
 | Open redirect | Allowlisted post-login return paths |
-| Logging leakage | Redact passwords, tokens, email mapping, and request bodies |
-| Privilege escalation | Server-side role checks; never trust client-supplied user IDs or metadata |
+| Logging leakage | Redact passwords, tokens, recovery email, and request bodies |
+| Privilege escalation | Server-side role checks; never trust client-supplied user IDs or user-editable metadata |
 | Denial of service | Request size limits, rate limits, bounded lookup cost, abuse monitoring |
+
+## 5. Existing project facts verified
+
+- Supabase project contains the existing NEXORA public schema and has RLS enabled on the inspected public tables.
+- Existing `public.profiles` has a case-insensitive unique index on `lower(btrim(username))`, and a 3–32 character check.
+- Existing Supabase project currently has no Edge Functions.
+- Existing application package does not yet include Supabase JS or SSR packages.
+- Existing Supabase tables are empty; no test accounts were created.
+- Vercel environment variables were previously found to be unconfigured. No secrets are stored in the repository.
+- Supabase Auth and Next.js SSR compatibility must be proven before selecting the identity bridge.
 
 ## 6. Required implementation tests
 
-- Username matching is case-insensitive and follows the documented normalization rule.
+- Username normalization and case-insensitive matching.
+- ASCII-only username validation and 3–32 character boundary cases.
 - Concurrent signup attempts cannot reserve the same normalized username.
 - Unknown username and wrong password return indistinguishable public errors.
 - Anonymous clients cannot read or mutate username mappings.
 - A user cannot authenticate as another user by changing request fields or metadata.
 - Rate limits operate across IP and normalized identity dimensions.
-- Password reset and verification do not disclose account existence.
+- Verification and password reset do not disclose account existence.
 - Session creation, refresh, logout, revocation, and account switching work in the actual Next.js App Router environment.
 - Two-user tests prove profile, course, material, assessment, AI, task, and music data remain isolated.
 - Logs and analytics contain no passwords, auth tokens, private email, or raw authentication payloads.
 
-## 7. Open decisions before implementation
+## 7. Implementation gate
 
-1. Is a verified private recovery email mandatory at signup, optional, or replaced by another recovery mechanism?
-2. Which username character set and normalization policy should be supported (ASCII-only is simplest and least ambiguous)?
-3. Are username changes allowed after signup, and if so, how often?
-4. Is MFA required for launch or scheduled as a later security milestone?
-5. Which identity bridge is supported cleanly by the current Supabase Auth and Next.js SSR APIs?
-
-## 8. Implementation gate
-
-This design is not authorization to modify Supabase or write application code. Before implementation, complete the Auth API/session spike in a disposable development context, select the identity bridge, approve the recovery policy, and add automated enumeration, rate-limit, session, and cross-user tests.
+Proceed with the Dashboard authentication foundation on the dedicated feature branch only. First complete the identity-bridge compatibility spike and automated tests in a disposable development context. Do not apply new production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
