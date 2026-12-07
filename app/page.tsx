@@ -92,7 +92,13 @@ export default function DashboardPage() {
           <div className="dashboard-grid">
             <div className="main-column">
               <section className="hero" aria-label="Your learning space">
-                <Image className="hero-artwork" src={dark ? "/dashboard-hero-dark.png" : "/dashboard-hero-light.png"} alt="Your learning journey. Courses, resources and next steps — all in one place." fill priority sizes="(max-width: 1100px) 100vw, 800px"/>
+                <Image className="hero-artwork" src={dark ? "/dashboard-hero-dark.png" : "/dashboard-hero-light.png"} alt="" aria-hidden="true" fill priority sizes="(max-width: 1100px) 100vw, 800px"/>
+                <div className="hero-copy">
+                  <span className="hero-eyebrow">YOUR LEARNING SPACE</span>
+                  <h2>Your learning journey</h2>
+                  <p>Courses, resources and next steps — all in one place.</p>
+                  <span className="hero-link">Explore my courses <Icon name="arrow" size={14}/></span>
+                </div>
               </section>
 
               <section className="panel courses-panel">
