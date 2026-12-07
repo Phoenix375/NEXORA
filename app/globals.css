@@ -12,3 +12,94 @@
 .hero-artwork{object-position:left center}
 @media(max-width:1100px){.hero-artwork{object-position:left center}}
 @media(max-width:560px){.hero{padding:0}.hero-artwork{object-position:left center}.welcome-row p{font-size:12px}.panel-head h2{font-size:16px}}
+
+
+/* Dashboard hero: shared copy layer and full-height artwork crop in both themes. */
+.hero{
+  height:clamp(168px, 17vw, 196px);
+  display:flex;
+  align-items:center;
+  background:linear-gradient(105deg,#07132f 0%,#111d46 56%,#19275a 100%);
+}
+.app:not(.dark) .hero{
+  background:linear-gradient(105deg,#fbfaff 0%,#f0efff 58%,#e7e9ff 100%);
+}
+.hero-artwork{
+  z-index:0;
+  left:auto!important;
+  right:0!important;
+  width:64%!important;
+  height:100%!important;
+  object-fit:cover;
+  object-position:right center;
+  opacity:.82;
+}
+.hero::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  background:linear-gradient(90deg,#07132f 0%,#0b1738 42%,rgba(11,23,56,.72) 57%,rgba(11,23,56,0) 100%);
+}
+.app:not(.dark) .hero::after{
+  background:linear-gradient(90deg,#fbfaff 0%,#f7f6ff 42%,rgba(247,246,255,.78) 58%,rgba(247,246,255,0) 100%);
+}
+.hero-copy{
+  position:relative;
+  z-index:2;
+  width:min(58%, 430px);
+  padding:22px 0 22px 34px;
+  color:#fff;
+}
+.hero-eyebrow{
+  display:inline-flex;
+  align-items:center;
+  border-radius:20px;
+  padding:5px 10px;
+  background:rgba(154,140,255,.24);
+  color:#e6e1ff;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.55px;
+}
+.hero-copy h2{
+  margin:10px 0 4px;
+  color:#fff;
+  font:800 clamp(19px,2vw,24px)/1.2 Manrope,sans-serif;
+  letter-spacing:-.65px;
+}
+.hero-copy p{
+  margin:0 0 9px;
+  max-width:340px;
+  color:#d7daf3;
+  font-size:11px;
+  line-height:1.5;
+}
+.hero-copy .hero-link{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+}
+.app:not(.dark) .hero-copy{color:#191a3d}
+.app:not(.dark) .hero-eyebrow{background:#e8e5ff;color:#5145b8}
+.app:not(.dark) .hero-copy h2{color:#191a3d}
+.app:not(.dark) .hero-copy p{color:#565b7a}
+.app:not(.dark) .hero-copy .hero-link{color:#5145b8}
+@media(max-width:820px){
+  .hero{height:168px}
+  .hero-copy{width:66%;padding-left:22px}
+  .hero-artwork{width:66%!important}
+}
+@media(max-width:560px){
+  .hero{height:160px}
+  .hero-copy{width:76%;padding:18px 0 18px 18px}
+  .hero-copy h2{font-size:18px}
+  .hero-copy p{max-width:225px;font-size:10px}
+  .hero-artwork{width:70%!important;opacity:.55}
+  .hero::after{background:linear-gradient(90deg,#07132f 0%,rgba(11,23,56,.94) 48%,rgba(11,23,56,.3) 100%)}
+  .app:not(.dark) .hero::after{background:linear-gradient(90deg,#fbfaff 0%,rgba(247,246,255,.94) 48%,rgba(247,246,255,.3) 100%)}
+}
