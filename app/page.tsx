@@ -97,7 +97,7 @@ export default function DashboardPage() {
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you’ll find its materials and learning activities here.</p></div>
+                <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you&rsquo;ll find its materials and learning activities here.</p></div>
               </section>
 
               <section className="panel activity-panel">
@@ -125,7 +125,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div><div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you have scheduled tasks or assessments, you’ll be able to review their details here.</p></div></aside></div>}
+      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div><div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you have scheduled tasks or assessments, you&rsquo;ll be able to review their details here.</p></div></aside></div>}
 
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={15}/></button></div>}
     </main>
