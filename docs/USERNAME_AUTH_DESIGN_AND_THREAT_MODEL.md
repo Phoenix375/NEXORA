@@ -139,7 +139,7 @@ Current repository readiness check:
   - `20261205193409_nexora_core_foundation.sql` (15,546 characters)
   - `20261205193418_nexora_music_and_preferences_rls_fix.sql` (298 characters)
 - The four repository migration files now correspond to the four recorded migration versions in the linked project. No migration was executed against that project during recovery.
-- The repository still lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
+- A local-only `supabase/config.toml`, local development guide, and GitHub Actions migration-replay workflow have been added. The workflow uses Supabase CLI 3.5.0, a fresh Docker-backed local stack, and no hosted-project credentials. Its first run exposed that the old `[inbucket]` section is no longer supported by CLI v3; the config was corrected to `[local_smtp]` and Mailpit terminology. A corrected workflow run is pending.\n- The repository still lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
 
 Next actions:
 1. Add a local Supabase CLI configuration and a CI job that starts a fresh local stack and replays all four migrations, without linking the CLI to the production project.
