@@ -37,6 +37,41 @@ The spike must compare:
 
 Choose the simplest supported option that does not expose private email, service credentials, or identity mappings. Do not invent a custom token format or persist access/refresh tokens in local storage.
 
+## 3. Identity-bridge spike findings (2026-12-08)
+
+### Compatibility evidence
+
+- Current application framework is Next.js 15.5.29. Supabase's current Next.js SSR guidance therefore uses the Next.js 15 middleware convention (`middleware.ts`), not the Next.js 16 `proxy.ts` convention.
+- Supabase's supported SSR package is `@supabase/ssr`, with a server client that persists Auth session changes through its configured cookie adapter. The current guide requires cookie-backed sessions and recommends `getClaims()` for request-time identity verification.
+- Supabase's standard password flow remains email/phone based. A username resolver is still required before calling the supported password-auth method.
+- Supabase's current SSR guidance warns against trusting an unverified cookie session, sharing a request-scoped client across users, or caching responses that set refreshed auth cookies.
+
+### Preferred implementation direction — Next.js Route Handler
+
+Prefer a same-origin Next.js Route Handler as the browser-facing login boundary, rather than having the browser call an Edge Function directly.
+
+1. Browser submits username/password to the NEXORA Route Handler over HTTPS. Enforce body-size limits, strict input validation, origin/CSRF checks, and rate limits before lookup.
+2. Route Handler normalizes the username and resolves it through a private identity mapping using a server-only credential/path. The mapping must not be available through the public Data API or to anon/authenticated browser clients.
+3. Route Handler obtains the associated Auth email through a server-only trusted path; neither the email nor mapping result is returned to the browser.
+4. A request-scoped Supabase SSR server client performs the supported password sign-in and persists the returned session using its cookie adapter. Do not return access/refresh tokens in JSON, store them in localStorage, or share the client between requests.
+5. Return a generic success/failure response and a safe same-origin destination. Mark auth responses private/no-store.
+6. Next.js 15 middleware refreshes the cookie session using the current Supabase SSR guidance. Protected server routes independently call `getClaims()` (and `getUser()` when a fresh server-confirmed user record is required).
+
+### Why this direction
+
+- It keeps the browser-facing contract same-origin and avoids exposing a custom session handoff to client JavaScript.
+- It uses Supabase's documented SSR cookie storage model rather than inventing a token format.
+- It avoids the additional browser session-establishment step required by a direct browser-to-Edge-Function design.
+
+### Still unproven — mandatory before implementation
+
+- The private mapping lookup mechanism and its exact least-privilege boundary. Do not expose the mapping schema just to make it queryable from the browser. Evaluate a server-only database connection or a narrowly scoped trusted lookup service; reject any design that leaks email, username-to-email mappings, or privileged credentials.
+- An end-to-end integration test in a disposable local/dev Supabase context proving that a Route Handler password sign-in writes the correct SSR cookies under Next.js 15.5.29 and that the browser/server clients see the same session.
+- Cookie attributes, refresh, logout, revocation, account-switch behavior, generic error equivalence, rate-limit behavior, and response cache headers.
+- A separate signup design that reserves usernames atomically and verifies the private recovery email before enabling recovery.
+
+**Spike conclusion:** the Next.js Route Handler + Supabase SSR cookie model is the preferred direction, but this is a documentation-backed architecture recommendation, not a completed compatibility test. No auth code, packages, database changes, or live credentials have been added.
+
 ## 3. Signup and recovery
 
 - Registration reserves the normalized username atomically; concurrent attempts cannot claim the same username.
