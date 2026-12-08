@@ -1,6 +1,6 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Product policies approved; local test-environment prerequisite identified  
+**Status:** Product policies approved; original migration history recovered; local test-environment setup next  
 **Updated:** 2026-12-07  
 **Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
@@ -133,17 +133,20 @@ A zero-additional-cloud-cost local Supabase test stack is the preferred route af
 Current repository readiness check:
 - The repository contains only two migration files: `20261205211453_nexora_security_hardening.sql` and `20261205211516_nexora_security_fk_indexes.sql`.
 - The linked Supabase project's migration history reports four applied migrations: `20261205193409_nexora_core_foundation`, `20261205193418_nexora_music_and_preferences_rls_fix`, `20261205211453_nexora_security_hardening`, and `20261205211516_nexora_security_fk_indexes`.
-- The two earlier baseline migrations (`nexora_core_foundation` and `nexora_music_and_preferences_rls_fix`) are missing from every checked Git branch (`main`, `feat/dashboard-m1`, and `feat/dashboard-auth-foundation`).
-- The current hardening migration alters tables created by the missing baseline migrations. Therefore, replaying the current repository migrations in a fresh local Supabase stack cannot reproduce the existing project and is expected to fail.
-- The repository also lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
+- The two earlier baseline migrations (`nexora_core_foundation` and `nexora_music_and_preferences_rls_fix`) were missing from every checked Git branch (`main`, `feat/dashboard-m1`, and `feat/dashboard-auth-foundation`).
+- Their exact SQL source was recovered read-only from `supabase_migrations.schema_migrations.statements[1]` in the linked project. The migration rows contained one SQL statement each.
+- Both original SQL files have now been restored verbatim to `feat/dashboard-auth-foundation`:
+  - `20261205193409_nexora_core_foundation.sql` (15,546 characters)
+  - `20261205193418_nexora_music_and_preferences_rls_fix.sql` (298 characters)
+- The four repository migration files now correspond to the four recorded migration versions in the linked project. No migration was executed against that project during recovery.
+- The repository still lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
 
-Safe next actions:
-1. Recover the exact two baseline migration files from their original source or reconstruct them from a complete schema export, then review them against the existing project before use.
-2. Add and validate a local Supabase CLI configuration only after the baseline is complete.
-3. Run the local stack and replay all migrations in CI or another Docker-capable local environment, without linking the CLI to the production project.
-4. Only then add the pinned Supabase dependencies and implement the isolated Next.js 15.5.29 SSR-cookie compatibility tests.
+Next actions:
+1. Add a local Supabase CLI configuration and a CI job that starts a fresh local stack and replays all four migrations, without linking the CLI to the production project.
+2. Validate the resulting local schema, RLS, triggers, storage buckets and policies against the read-only metadata captured from the linked project.
+3. Only after schema parity passes, add pinned Supabase dependencies and implement isolated Next.js 15.5.29 SSR-cookie compatibility tests.
 
-No local configuration, dependencies, test users, secrets, or database changes have been added. No production project was modified. The local compatibility test has not yet run.
+No local configuration, dependencies, test users, secrets, or database changes have been added. No production project was modified. The recovered migrations have not yet been replayed in a local stack.
 
 ## 8. Implementation gate
 
