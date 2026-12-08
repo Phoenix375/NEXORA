@@ -1,4 +1,4 @@
-name: Supabase local migration checks
+name: Supabase local migration and Auth checks
 
 permissions:
   contents: read
@@ -9,20 +9,25 @@ on:
       - feat/dashboard-auth-foundation
     paths:
       - "supabase/**"
+      - "scripts/test-local-ssr-auth.mjs"
       - ".github/workflows/supabase-local-checks.yml"
   pull_request:
     branches:
       - main
     paths:
       - "supabase/**"
+      - "scripts/test-local-ssr-auth.mjs"
       - ".github/workflows/supabase-local-checks.yml"
 
 jobs:
-  replay-migrations:
+  replay-migrations-and-test-ssr-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
@@ -32,6 +37,16 @@ jobs:
         run: supabase db reset
       - name: Verify local migration history
         run: supabase migration list
+      - name: Install pinned Supabase JS test dependencies
+        run: npm install --no-save --package-lock=false --ignore-scripts @supabase/ssr@0.12.7 @supabase/supabase-js@2.114.0
+      - name: Test cookie-backed SSR sign-in, refresh, and logout with a disposable local user
+        shell: bash
+        run: |
+          supabase status --env --output-format text > "$RUNNER_TEMP/supabase.env"
+          set -a
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+          node scripts/test-local-ssr-auth.mjs
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop
