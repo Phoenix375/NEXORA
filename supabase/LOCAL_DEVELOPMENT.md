@@ -16,7 +16,7 @@ From the repository root:
 npx --yes supabase@3.5.0 start
 ```
 
-The CLI prints local API, database, Studio, and Inbucket URLs and local-only keys. Keep these values on your machine; do not copy them into Vercel or commit them.
+The CLI prints local API, database, Studio, and Mailpit URLs and local-only keys. Keep these values on your machine; do not copy them into Vercel or commit them.
 
 ## Rebuild the local database
 
@@ -32,7 +32,7 @@ The reset is destructive to the **local Docker database only**. It replays every
 - `20261205211453` — `nexora_security_hardening`
 - `20261205211516` — `nexora_security_fk_indexes`
 
-The local Auth email confirmation flow is enabled. Use the local Inbucket inbox shown by `supabase start` to inspect test confirmation emails.
+The local Auth email confirmation flow is enabled. Use the local Mailpit inbox shown by `supabase start` to inspect test confirmation emails.
 
 ## Stop the stack
 
