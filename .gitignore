@@ -7,3 +7,7 @@ build
 !.env.example
 .vercel
 *.tsbuildinfo
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
