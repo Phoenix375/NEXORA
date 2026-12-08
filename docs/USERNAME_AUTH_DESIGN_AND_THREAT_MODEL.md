@@ -65,7 +65,9 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 
 ### Still unproven — mandatory before implementation
 
-- The private mapping lookup mechanism and its exact least-privilege boundary. Do not expose the mapping schema just to make it queryable from the browser. Evaluate a server-only database connection or a narrowly scoped trusted lookup service; reject any design that leaks email, username-to-email mappings, or privileged credentials.
+- The exact least-privilege boundary for the server-only lookup. The existing `public.profiles` table already contains `id` and `username`, has RLS enabled, and has only authenticated own-row SELECT access. The project grants `service_role` table access, so a server-only client could resolve a normalized username to a user ID without creating a duplicate username mapping table. It must never be instantiated in browser code or exposed through a `NEXT_PUBLIC_` variable.
+- The Auth email can then be retrieved by user ID using the documented server-only `auth.admin.getUserById()` API. This requires the privileged service credential to remain strictly server-side; never return the email or the lookup result to the browser. If the team is unwilling to accept this server-only privileged boundary, design a narrower trusted lookup service before implementation.
+- A significant existing policy gap was found: authenticated users currently have table-level UPDATE permission on `public.profiles`, and the `profile_update_own` RLS policy checks row ownership but does not prevent changing the `username` column. That conflicts with the approved “username changes disabled” policy. Before signup is enabled, enforce immutability at the database boundary (for example, a carefully scoped trigger rejecting changes to an already-set username) and test it under the authenticated role. Do not rely on hiding the edit field in the UI.
 - An end-to-end integration test in a disposable local/dev Supabase context proving that a Route Handler password sign-in writes the correct SSR cookies under Next.js 15.5.29 and that the browser/server clients see the same session.
 - Cookie attributes, refresh, logout, revocation, account-switch behavior, generic error equivalence, rate-limit behavior, and response cache headers.
 - A separate signup design that reserves usernames atomically and verifies the private recovery email before enabling recovery.
@@ -102,6 +104,8 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 
 - Supabase project contains the existing NEXORA public schema and has RLS enabled on the inspected public tables.
 - Existing `public.profiles` has a case-insensitive unique index on `lower(btrim(username))`, and a 3–32 character check.
+- `public.profiles` has RLS policies for authenticated users to select, insert, and update only their own row; however, the update policy currently permits changing the username column. A database-level immutability guard is required to honour the approved product policy.
+- The `service_role` has SELECT access to `public.profiles`; this supports a server-only username-to-user-ID lookup, while Auth email retrieval can use the server-only Admin API. This is a proposed route, not yet implemented or integration-tested.
 - Existing Supabase project currently has no Edge Functions.
 - Existing application package does not yet include Supabase JS or SSR packages.
 - Existing Supabase tables are empty; no test accounts were created.
