@@ -1,6 +1,6 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Product policies approved; original migration history recovered; local test-environment setup next  
+**Status:** Product policies approved; original migration history recovered; isolated local SSR cookie lifecycle test added; CI validation pending  
 **Updated:** 2026-12-07  
 **Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
@@ -151,3 +151,19 @@ No local configuration, dependencies, test users, secrets, or database changes h
 ## 8. Implementation gate
 
 Proceed with the Dashboard authentication foundation on the dedicated feature branch only. First complete the identity-bridge compatibility spike and automated tests in a disposable development context. Do not apply new production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
+
+
+## 7. Disposable local SSR cookie lifecycle test
+
+With explicit product-owner approval, the repository now includes `scripts/test-local-ssr-auth.mjs`. The CI workflow runs it only after starting the unlinked, isolated local Supabase stack and replaying the committed migrations.
+
+The test:
+- Creates one synthetic `@example.test` identity through the local Auth Admin API using the local-only service-role key.
+- Signs in through `createServerClient` from pinned `@supabase/ssr@0.12.7` and verifies that the cookie adapter receives session cookies.
+- Constructs a fresh server client over the same cookie jar and verifies the identity with `auth.getUser()`.
+- Refreshes the session, constructs another client, and verifies the refreshed cookie state.
+- Signs out, verifies cookie removal and unauthenticated state, then deletes the synthetic identity in a `finally` cleanup path.
+
+The workflow reads local-only connection values from `supabase status --env --output-format text`; no hosted credentials are configured or used. The test dependencies are pinned in the workflow and are not added to the production application dependency manifest.
+
+**Test boundary:** this is an isolated compatibility smoke test of Supabase SSR's cookie adapter and Auth session lifecycle. It is not yet an end-to-end Next.js HTTP Route Handler test, does not test the username-to-identity resolver, and does not establish that browser-visible cookie attributes are correct in a deployed environment. Those remain explicit follow-up tests before auth implementation can be considered complete. CI success is required before reporting this test as passed.
