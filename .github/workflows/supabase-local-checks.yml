@@ -1,0 +1,37 @@
+name: Supabase local migration checks
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - feat/dashboard-auth-foundation
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-local-checks.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-local-checks.yml"
+
+jobs:
+  replay-migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      - name: Start isolated local Supabase stack
+        run: supabase start
+      - name: Rebuild local database from committed migrations
+        run: supabase db reset
+      - name: Verify local migration history
+        run: supabase migration list
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop
