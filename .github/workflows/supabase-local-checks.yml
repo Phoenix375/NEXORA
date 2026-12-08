@@ -42,7 +42,7 @@ jobs:
       - name: Test cookie-backed SSR sign-in, refresh, and logout with a disposable local user
         shell: bash
         run: |
-          supabase status --env --output-format text > "$RUNNER_TEMP/supabase.env"
+          supabase status --output env > "$RUNNER_TEMP/supabase.env"
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
