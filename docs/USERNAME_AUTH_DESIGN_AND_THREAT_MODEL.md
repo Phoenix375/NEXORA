@@ -1,6 +1,6 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Product policies approved; identity-bridge implementation spike in progress  
+**Status:** Product policies approved; local test-environment prerequisite identified  
 **Updated:** 2026-12-07  
 **Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
@@ -126,6 +126,25 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - Two-user tests prove profile, course, material, assessment, AI, task, and music data remain isolated.
 - Logs and analytics contain no passwords, auth tokens, private email, or raw authentication payloads.
 
-## 7. Implementation gate
+## 7. Local test environment readiness (2026-12-08)
+
+A zero-additional-cloud-cost local Supabase test stack is the preferred route after declining the quoted paid development-branch cost.
+
+Current repository readiness check:
+- The repository contains only two migration files: `20261205211453_nexora_security_hardening.sql` and `20261205211516_nexora_security_fk_indexes.sql`.
+- The linked Supabase project's migration history reports four applied migrations: `20261205193409_nexora_core_foundation`, `20261205193418_nexora_music_and_preferences_rls_fix`, `20261205211453_nexora_security_hardening`, and `20261205211516_nexora_security_fk_indexes`.
+- The two earlier baseline migrations (`nexora_core_foundation` and `nexora_music_and_preferences_rls_fix`) are missing from every checked Git branch (`main`, `feat/dashboard-m1`, and `feat/dashboard-auth-foundation`).
+- The current hardening migration alters tables created by the missing baseline migrations. Therefore, replaying the current repository migrations in a fresh local Supabase stack cannot reproduce the existing project and is expected to fail.
+- The repository also lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
+
+Safe next actions:
+1. Recover the exact two baseline migration files from their original source or reconstruct them from a complete schema export, then review them against the existing project before use.
+2. Add and validate a local Supabase CLI configuration only after the baseline is complete.
+3. Run the local stack and replay all migrations in CI or another Docker-capable local environment, without linking the CLI to the production project.
+4. Only then add the pinned Supabase dependencies and implement the isolated Next.js 15.5.29 SSR-cookie compatibility tests.
+
+No local configuration, dependencies, test users, secrets, or database changes have been added. No production project was modified. The local compatibility test has not yet run.
+
+## 8. Implementation gate
 
 Proceed with the Dashboard authentication foundation on the dedicated feature branch only. First complete the identity-bridge compatibility spike and automated tests in a disposable development context. Do not apply new production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
