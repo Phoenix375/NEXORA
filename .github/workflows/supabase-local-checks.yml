@@ -10,6 +10,7 @@ on:
     paths:
       - "supabase/**"
       - "scripts/test-local-ssr-auth.mjs"
+      - "scripts/test-next-route-handler-auth.mjs"
       - ".github/workflows/supabase-local-checks.yml"
   pull_request:
     branches:
@@ -17,6 +18,7 @@ on:
     paths:
       - "supabase/**"
       - "scripts/test-local-ssr-auth.mjs"
+      - "scripts/test-next-route-handler-auth.mjs"
       - ".github/workflows/supabase-local-checks.yml"
 
 jobs:
@@ -37,8 +39,8 @@ jobs:
         run: supabase db reset
       - name: Verify local migration history
         run: supabase migration list
-      - name: Install pinned Supabase JS test dependencies
-        run: npm install --no-save --package-lock=false --ignore-scripts @supabase/ssr@0.12.7 @supabase/supabase-js@2.114.0
+      - name: Install pinned Next.js and Supabase test dependencies
+        run: npm install --no-save --package-lock=false --ignore-scripts next@15.5.29 react@19.3.1 react-dom@19.3.1 @supabase/ssr@0.12.7 @supabase/supabase-js@2.114.0
       - name: Test cookie-backed SSR sign-in, refresh, and logout with a disposable local user
         shell: bash
         run: |
@@ -47,6 +49,13 @@ jobs:
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-local-ssr-auth.mjs
+      - name: Test real Next.js App Router Route Handler cookie lifecycle over HTTP
+        shell: bash
+        run: |
+          set -a
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+          node scripts/test-next-route-handler-auth.mjs
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop
