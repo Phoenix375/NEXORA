@@ -1,7 +1,7 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Product policies approved; original migration history recovered; isolated local SSR cookie lifecycle test added; CI validation pending  
-**Updated:** 2026-12-07  
+**Status:** Product policies approved; four migrations replayed successfully in isolated CI; Supabase SSR cookie lifecycle test passed; actual Next.js Route Handler HTTP test added and pending CI  
+**Updated:** 2026-12-09  
 **Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
 ## 1. Approved product policies
@@ -72,7 +72,7 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - Cookie attributes, refresh, logout, revocation, account-switch behavior, generic error equivalence, rate-limit behavior, and response cache headers.
 - A separate signup design that reserves usernames atomically and verifies the private recovery email before enabling recovery.
 
-**Spike conclusion:** the Next.js Route Handler + Supabase SSR cookie model is the preferred direction, but this is a documentation-backed architecture recommendation, not a completed compatibility test. No auth code, packages, database changes, or live credentials have been added.
+**Spike conclusion:** the Next.js Route Handler + Supabase SSR cookie model remains the preferred direction. The standalone SSR cookie lifecycle has passed in isolated CI; the real Next.js 15.5.29 HTTP Route Handler compatibility test is now added and awaiting its first CI result. No production auth implementation, production schema changes, or live credentials have been added.
 
 ## 3. Signup and recovery
 
@@ -139,14 +139,14 @@ Current repository readiness check:
   - `20261205193409_nexora_core_foundation.sql` (15,546 characters)
   - `20261205193418_nexora_music_and_preferences_rls_fix.sql` (298 characters)
 - The four repository migration files now correspond to the four recorded migration versions in the linked project. No migration was executed against that project during recovery.
-- A local-only `supabase/config.toml`, local development guide, and GitHub Actions migration-replay workflow have been added. The workflow uses Supabase CLI 3.5.0, a fresh Docker-backed local stack, and no hosted-project credentials. Its first run exposed that the old `[inbucket]` section is no longer supported by CLI v3; the config was corrected to `[local_smtp]` and Mailpit terminology. A corrected workflow run is pending.\n- The repository still lacks `supabase/config.toml`, and its package manifest has no Supabase JS/SSR packages.
+- A local-only `supabase/config.toml`, local development guide, and GitHub Actions migration-replay workflow have been added. The workflow uses Supabase CLI 3.5.0, a fresh Docker-backed local stack, and no hosted-project credentials. Its first run exposed that the old `[inbucket]` section is no longer supported by CLI v3; the config was corrected to `[local_smtp]` and Mailpit terminology. The corrected workflow completed successfully: all four migrations replayed, migration history was verified, the disposable synthetic identity signed in, cookie state persisted across fresh SSR clients, refresh succeeded, logout cleared the session, and the local stack stopped cleanly.\n- The production application package manifest still has no Supabase JS/SSR dependencies; CI installs pinned test dependencies transiently.
 
 Next actions:
 1. Add a local Supabase CLI configuration and a CI job that starts a fresh local stack and replays all four migrations, without linking the CLI to the production project.
 2. Validate the resulting local schema, RLS, triggers, storage buckets and policies against the read-only metadata captured from the linked project.
 3. Only after schema parity passes, add pinned Supabase dependencies and implement isolated Next.js 15.5.29 SSR-cookie compatibility tests.
 
-No local configuration, dependencies, test users, secrets, or database changes have been added. No production project was modified. The recovered migrations have not yet been replayed in a local stack.
+The local-only configuration and migration replay have now been exercised successfully in CI. The synthetic account is deleted by the test cleanup. No production project was modified and no production credentials were used.
 
 ## 8. Implementation gate
 
@@ -164,6 +164,27 @@ The test:
 - Refreshes the session, constructs another client, and verifies the refreshed cookie state.
 - Signs out, verifies cookie removal and unauthenticated state, then deletes the synthetic identity in a `finally` cleanup path.
 
-The workflow reads local-only connection values from `supabase status --env --output-format text`; no hosted credentials are configured or used. The test dependencies are pinned in the workflow and are not added to the production application dependency manifest.
+The workflow reads local-only connection values from `supabase status --output env`; no hosted credentials are configured or used. The test dependencies are pinned in the workflow and are not added to the production application dependency manifest.
 
-**Test boundary:** this is an isolated compatibility smoke test of Supabase SSR's cookie adapter and Auth session lifecycle. It is not yet an end-to-end Next.js HTTP Route Handler test, does not test the username-to-identity resolver, and does not establish that browser-visible cookie attributes are correct in a deployed environment. Those remain explicit follow-up tests before auth implementation can be considered complete. CI success is required before reporting this test as passed.
+**Test boundary:** this is an isolated compatibility smoke test of Supabase SSR's cookie adapter and Auth session lifecycle. It is not yet an end-to-end Next.js HTTP Route Handler test, does not test the username-to-identity resolver, and does not establish that browser-visible cookie attributes are correct in a deployed environment. Those remain explicit follow-up tests before auth implementation can be considered complete. The GitHub Actions run passed on 2026-12-09. It verifies the adapter/session lifecycle only; the actual Next.js HTTP test below remains pending.
+
+
+## 8. Next.js App Router HTTP compatibility test
+
+After the isolated Supabase SSR cookie lifecycle passed, a second test was added in `scripts/test-next-route-handler-auth.mjs`. It creates a temporary Next.js 15.5.29 App Router fixture outside the product source tree, starts a real local Next.js development server, and exercises a test-only Route Handler over HTTP.
+
+The test is designed to verify:
+- The Route Handler can call the asynchronous Next.js `cookies()` API and persist Supabase SSR cookies through the response.
+- A browser-style cookie jar can retain the returned `Set-Cookie` values and send them on a subsequent request.
+- A fresh Route Handler request can verify the same identity from those cookies.
+- Explicit refresh preserves the same identity and returns updated cookie state.
+- Logout clears the cookie-backed session.
+- Authentication responses carry private/no-store cache headers.
+
+The workflow installs pinned Next.js 15.5.29, React 19.3.1, React DOM 19.3.1, `@supabase/ssr@0.12.7`, and `@supabase/supabase-js@2.114.0` transiently. It then runs the standalone SSR test followed by the actual Next.js HTTP test, both against a fresh local Supabase stack and disposable `@example.test` identity. The identity is deleted in a `finally` cleanup path.
+
+**Current status:** the test and workflow changes are committed to `feat/dashboard-auth-foundation`; its CI run has not yet completed. Do not implement the username identity bridge until this HTTP compatibility test passes and its cookie behaviour has been inspected. This remains test-only infrastructure, not a production login route.
+
+## 9. Implementation gate
+
+Continue with the Dashboard authentication foundation on the dedicated feature branch only. Do not apply production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
