@@ -11,12 +11,13 @@ export default async function DashboardPage() {
 
   if (authError || typeof userId !== "string") redirect("/sign-in");
 
-  const [profileResult, coursesResult, deadlinesResult, activityResult, materialsResult] = await Promise.all([
+  const [profileResult, coursesResult, deadlinesResult, activityResult, materialsResult, topicsResult] = await Promise.all([
     supabase.from("profiles").select("display_name, username").eq("id", userId).maybeSingle(),
-    supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(3),
+    supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(12),
     supabase.from("study_tasks").select("id, title, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
     supabase.from("assessment_attempts").select("id, title, assessment_type, status, started_at").eq("user_id", userId).order("started_at", { ascending: false }).limit(5),
     supabase.from("study_materials").select("id, title, course_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
+    supabase.from("course_topics").select("id, name, course_id").eq("user_id", userId).order("position", { ascending: true }).limit(30),
   ]);
 
   const profile = {
@@ -64,7 +65,7 @@ export default async function DashboardPage() {
         courses: Boolean(coursesResult.error),
         deadlines: Boolean(deadlinesResult.error),
         activity: Boolean(activityResult.error),
-        materials: Boolean(materialsResult.error),
+        materials: Boolean(materialsResult.error),\n        topics: Boolean(topicsResult.error),
       }}
     />
   );
