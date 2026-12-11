@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeUsername } from "@/lib/supabase/username-identity";
+import { allowLoginAttempt } from "@/lib/supabase/rate-limit";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0", Pragma: "no-cache", Expires: "0" };
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
       typeof password !== "string" || password.length < 12 || password.length > 256 || !displayName) return accepted();
 
   try {
+    const ipAddress = request.headers.get("x-real-ip") ?? "unknown";
+    if (!(await allowLoginAttempt(username, ipAddress))) return accepted();
     const admin = createAdminClient();
     const { data: existing } = await admin.from("profiles").select("id").eq("username", username).limit(1);
     if (existing?.length) return accepted();
