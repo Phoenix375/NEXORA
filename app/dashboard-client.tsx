@@ -98,7 +98,7 @@ export default function DashboardPage({ profile, musicEnabled, courses, deadline
   }, []);
   const today = useMemo(() => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   const greeting = useMemo(() => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }, []);
-  const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " will open in its own approved milestone."); };
+  const navClick = (label: string) => { if (label === "Dashboard") return; if (label === "My Courses") { window.location.assign("/courses"); return; } setNotice(label + " will open in its own approved milestone."); };
   const matchingCourses = courses.filter(course => (course.title + " " + course.code).toLowerCase().includes(search.trim().toLowerCase()));
   const matchingMaterials = materials.filter(material => material.title.toLowerCase().includes(search.trim().toLowerCase()));
   const matchingTopics = topics.filter(topic => topic.name.toLowerCase().includes(search.trim().toLowerCase()));
