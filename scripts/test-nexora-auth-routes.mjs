@@ -22,6 +22,7 @@ const password = `Nexora-Route-${crypto.randomUUID()}-Aa9!`;
 const username = `student_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 const displayName = "NEXORA Test Student";
 let userId;
+let signupUserId;
 let server;
 let port;
 const cookies = new Map();
@@ -132,6 +133,29 @@ try {
   assert.equal(unknownUsername.status, 401);
   assert.deepEqual(await wrongPassword.json(), await unknownUsername.json(), "Unknown username and wrong password must be indistinguishable");
 
+  const signupEmail = `nexora-signup-${crypto.randomUUID()}@example.test`;
+  const signupPassword = `Nexora-Signup-${crypto.randomUUID()}-Aa9!`;
+  const signupUsername = `new_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  const registration = await request("/api/auth/sign-up", "POST", {
+    displayName: "New NEXORA Student",
+    username: signupUsername,
+    email: signupEmail,
+    password: signupPassword,
+  });
+  assert.equal(registration.status, 202, "Registration must return a generic accepted response");
+  const registrationBody = await registration.json();
+  assert.equal(JSON.stringify(registrationBody).includes(signupEmail), false, "Registration response must not reveal private email");
+  const { data: signupProfile, error: signupProfileError } = await admin
+    .from("profiles").select("id").eq("username", signupUsername).maybeSingle();
+  if (signupProfileError) throw signupProfileError;
+  assert.ok(signupProfile?.id, "Registration should reserve the username in the profile");
+  signupUserId = signupProfile.id;
+  const { data: signupAuth, error: signupAuthError } = await admin.auth.admin.getUserById(signupUserId);
+  if (signupAuthError) throw signupAuthError;
+  assert.equal(signupAuth.user.email_confirmed_at, undefined, "New registration must remain unverified until the email link is used");
+  const unverifiedLogin = await request("/api/auth/sign-in", "POST", { username: signupUsername, password: signupPassword });
+  assert.equal(unverifiedLogin.status, 401, "Unverified recovery email must block sign-in");
+
   process.stdout.write("PASS: actual NEXORA username sign-in establishes SSR cookies, renders the authenticated Dashboard, blocks anonymous access, signs out, and keeps account lookup private.\\n");
 } finally {
   if (server && server.exitCode === null) {
@@ -140,8 +164,9 @@ try {
     if (server.exitCode === null) server.kill("SIGKILL");
   }
   cookies.clear();
-  if (userId) {
-    const deleted = await admin.auth.admin.deleteUser(userId);
+  for (const id of [signupUserId, userId]) {
+    if (!id) continue;
+    const deleted = await admin.auth.admin.deleteUser(id);
     if (deleted.error) throw deleted.error;
   }
 }
