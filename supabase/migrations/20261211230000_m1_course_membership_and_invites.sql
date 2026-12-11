@@ -143,6 +143,7 @@ begin
   select c.id into v_course_id
   from public.courses c
   where c.join_code = upper(p_join_code)
+    and c.archived = false
   limit 1;
 
   if v_course_id is null then
@@ -175,17 +176,28 @@ begin
     raise exception 'Invalid invitation' using errcode = '22023';
   end if;
 
-  update public.course_invitations i
-  set uses_count = uses_count + 1
+  select i.course_id into v_course_id
+  from public.course_invitations i
   where i.token_hash = p_token_hash
     and i.revoked_at is null
     and i.expires_at > now()
     and i.uses_count < i.max_uses
-  returning i.course_id into v_course_id;
+  for update;
 
   if v_course_id is null then
     raise exception 'Invitation unavailable' using errcode = 'P0002';
   end if;
+
+  if exists (
+    select 1 from public.course_memberships m
+    where m.course_id = v_course_id and m.member_user_id = v_user_id
+  ) then
+    return v_course_id;
+  end if;
+
+  update public.course_invitations
+  set uses_count = uses_count + 1
+  where token_hash = p_token_hash;
 
   insert into public.course_memberships (course_id, member_user_id, role)
   values (v_course_id, v_user_id, 'student')
