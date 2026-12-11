@@ -83,7 +83,7 @@ jobs:
             echo "Expected generated migration file is missing." >&2
             exit 1
           fi
-          if git diff --quiet -- "$generated"; then
+          if [[ -z "$(git status --porcelain -- "$generated")" ]]; then
             echo "No generated migration changes to commit."
             exit 0
           fi
