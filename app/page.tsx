@@ -15,7 +15,7 @@ export default async function DashboardPage() {
     supabase.from("profiles").select("display_name, username, sound_effects_enabled").eq("id", userId).maybeSingle(),
     supabase.from("user_preferences").select("preferences").eq("user_id", userId).maybeSingle(),
     supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(12),
-    supabase.from("study_tasks").select("id, title, notes, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
+    supabase.from("study_tasks").select("id, title, notes, due_at, category, courses!study_tasks_course_owner_fk(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
     supabase.from("assessment_attempts").select("id, title, assessment_type, status, started_at").eq("user_id", userId).order("started_at", { ascending: false }).limit(5),
     supabase.from("study_materials").select("id, title, course_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
     supabase.from("course_topics").select("id, name, course_id").eq("user_id", userId).order("position", { ascending: true }).limit(30),
