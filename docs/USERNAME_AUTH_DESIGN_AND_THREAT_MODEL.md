@@ -1,7 +1,7 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Product policies approved; four migrations replayed successfully in isolated CI; Supabase SSR cookie lifecycle test passed; actual Next.js Route Handler HTTP test added and pending CI  
-**Updated:** 2026-12-09  
+**Status:** Product policies approved; four migrations replayed successfully in isolated CI; Supabase SSR cookie lifecycle and real Next.js App Router HTTP cookie tests both passed in CI  
+**Updated:** 2026-12-11  
 **Scope:** Dashboard authentication foundation only. No My Courses work, production deployment, or production promotion.
 
 ## 1. Approved product policies
@@ -68,7 +68,7 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - The exact least-privilege boundary for the server-only lookup. The existing `public.profiles` table already contains `id` and `username`, has RLS enabled, and has only authenticated own-row SELECT access. The project grants `service_role` table access, so a server-only client could resolve a normalized username to a user ID without creating a duplicate username mapping table. It must never be instantiated in browser code or exposed through a `NEXT_PUBLIC_` variable.
 - The Auth email can then be retrieved by user ID using the documented server-only `auth.admin.getUserById()` API. This requires the privileged service credential to remain strictly server-side; never return the email or the lookup result to the browser. If the team is unwilling to accept this server-only privileged boundary, design a narrower trusted lookup service before implementation.
 - A significant existing policy gap was found: authenticated users currently have table-level UPDATE permission on `public.profiles`, and the `profile_update_own` RLS policy checks row ownership but does not prevent changing the `username` column. That conflicts with the approved “username changes disabled” policy. Before signup is enabled, enforce immutability at the database boundary (for example, a carefully scoped trigger rejecting changes to an already-set username) and test it under the authenticated role. Do not rely on hiding the edit field in the UI.
-- An end-to-end integration test in a disposable local/dev Supabase context proving that a Route Handler password sign-in writes the correct SSR cookies under Next.js 15.5.29 and that the browser/server clients see the same session.
+- The isolated Next.js 15.5.29 HTTP compatibility test has now passed in CI: a real App Router Route Handler wrote SSR cookies, a browser-style cookie jar retained and replayed them, a fresh request verified the same identity, refresh preserved the session, logout cleared it, and auth responses carried private/no-store headers. This proves the cookie lifecycle in the test fixture, not the complete username resolver or production login route.
 - Cookie attributes, refresh, logout, revocation, account-switch behavior, generic error equivalence, rate-limit behavior, and response cache headers.
 - A separate signup design that reserves usernames atomically and verifies the private recovery email before enabling recovery.
 
@@ -146,7 +146,7 @@ Next actions:
 2. Validate the resulting local schema, RLS, triggers, storage buckets and policies against the read-only metadata captured from the linked project.
 3. Only after schema parity passes, add pinned Supabase dependencies and implement isolated Next.js 15.5.29 SSR-cookie compatibility tests.
 
-The local-only configuration and migration replay have now been exercised successfully in CI. The synthetic account is deleted by the test cleanup. No production project was modified and no production credentials were used.
+The local-only configuration, migration replay, standalone SSR lifecycle, and Next.js HTTP cookie lifecycle have now been exercised successfully in CI. The synthetic account is deleted by test cleanup. No production project was modified and no production credentials were used.
 
 ## 8. Implementation gate
 
@@ -181,9 +181,9 @@ The test is designed to verify:
 - Logout clears the cookie-backed session.
 - Authentication responses carry private/no-store cache headers.
 
-The workflow installs pinned Next.js 15.5.29, React 19.3.1, React DOM 19.3.1, `@supabase/ssr@0.12.7`, and `@supabase/supabase-js@2.114.0` transiently. It then runs the standalone SSR test followed by the actual Next.js HTTP test, both against a fresh local Supabase stack and disposable `@example.test` identity. The identity is deleted in a `finally` cleanup path.
+The workflow installs pinned Next.js 15.5.29, React 19.3.1, React DOM 19.3.1, `@supabase/ssr@0.12.7`, and `@supabase/supabase-js@2.114.0` transiently. It runs the standalone SSR test followed by the actual Next.js HTTP test, both against a fresh local Supabase stack and disposable `@example.test` identity. The identity is deleted in a `finally` cleanup path. CI run `48262709623` completed successfully on 2026-12-11; every job step, including both tests and local stack shutdown, succeeded.
 
-**Current status:** the test and workflow changes are committed to `feat/dashboard-auth-foundation`; its CI run has not yet completed. Do not implement the username identity bridge until this HTTP compatibility test passes and its cookie behaviour has been inspected. This remains test-only infrastructure, not a production login route.
+**Current status (2026-12-11):** the workflow run `48262709623` completed successfully. All four migrations replayed; the standalone SSR lifecycle test and the real Next.js App Router HTTP cookie lifecycle test both passed; the disposable synthetic identity was cleaned up and the local Supabase stack stopped. This remains test-only infrastructure, not a production login route. The username resolver, database username constraints/immutability, rate limits, and complete login flow remain unimplemented.
 
 ## 9. Implementation gate
 
