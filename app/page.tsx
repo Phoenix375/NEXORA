@@ -63,6 +63,8 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [dark, setDark] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(false);
   useEffect(() => {
     let active = true;
     fetch("/api/dashboard", { cache: "no-store" }).then(async response => {
@@ -87,6 +89,24 @@ export default function DashboardPage() {
     return () => { active = false; clearTimeout(timer); };
   }, [search, router]);
   useEffect(() => {
+    setSoundEffectsEnabled(window.localStorage.getItem("nexora-sound-effects") === "on");
+  }, []);
+  const playUiSound = () => {
+    if (!soundEffectsEnabled || typeof window.AudioContext === "undefined") return;
+    const context = new window.AudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = 720;
+    gain.gain.setValueAtTime(0.018, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.055);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.06);
+    oscillator.onended = () => { void context.close(); };
+  };
+  useEffect(() => {
     const savedTheme = window.localStorage.getItem("nexora-theme");
     if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "auto") setTheme(savedTheme);
   }, []);
@@ -110,7 +130,7 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState("");
   const today = useMemo(() => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   const greeting = useMemo(() => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }, []);
-  const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " is outside the approved Dashboard implementation scope and will be built in its own milestone."); };
+  const navClick = (label: string) => { playUiSound(); if (label !== "Dashboard") setNotice(label + " is outside the approved Dashboard implementation scope and will be built in its own milestone."); };
 
   return (
     <main className={dark ? "app dark" : "app"}>
@@ -127,8 +147,8 @@ export default function DashboardPage() {
         <header className="topbar">
           <label className="searchbox"><Icon name="search" size={17}/><input aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
           <div className="top-actions">
-            <button className="theme-switch" aria-label="Cycle theme preference" aria-pressed={dark} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{theme === "auto" ? "Auto" : theme === "dark" ? "Dark" : "Light"}</span></button>
-            <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
+            <button className="theme-switch" aria-label="Cycle theme preference" aria-pressed={dark} onClick={() => { playUiSound(); toggleTheme(); }}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{theme === "auto" ? "Auto" : theme === "dark" ? "Dark" : "Light"}</span></button>
+            <div className="audio-control"><button className="icon-button" aria-label="Open audio controls" aria-expanded={audioOpen} onClick={() => { playUiSound(); setAudioOpen(v => !v); }}><Icon name="music"/></button>{audioOpen && <div className="audio-menu" role="dialog" aria-label="Audio controls"><div className="audio-setting"><div><strong>Music</strong><small>Player not connected</small></div><button disabled aria-label="Music unavailable">Off</button></div><div className="audio-setting"><div><strong>Interface sounds</strong><small>Short, subtle interaction tones</small></div><button aria-pressed={soundEffectsEnabled} onClick={() => { const next = !soundEffectsEnabled; setSoundEffectsEnabled(next); window.localStorage.setItem("nexora-sound-effects", next ? "on" : "off"); }}>{soundEffectsEnabled ? "On" : "Off"}</button></div></div>}</div>
             <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
             <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>{(dashboardData?.profile?.display_name || dashboardData?.profile?.username || "S").slice(0,1).toUpperCase()}</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>Student profile</strong><span>Account details will appear after sign-in is connected.</span><button onClick={() => setNotice("Account settings are part of the authenticated account milestone.")}>Account settings</button><button onClick={async () => { await fetch("/api/auth/sign-out", {method:"POST"}); router.replace("/sign-in"); router.refresh(); }}>Sign out</button></div>}</div>
           </div>
