@@ -1,0 +1,72 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { normalizeUsername, resolveUsernameEmail } from "@/lib/supabase/username-identity";
+
+export const dynamic = "force-dynamic";
+
+const privateHeaders = {
+  "Cache-Control": "private, no-store, max-age=0",
+  Pragma: "no-cache",
+  Expires: "0",
+};
+
+function failure(status = 401) {
+  return NextResponse.json({ error: "The username or password is incorrect." }, {
+    status,
+    headers: privateHeaders,
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (!origin || origin !== request.nextUrl.origin) {
+    return failure(403);
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 4096) return failure(413);
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return failure(400);
+  }
+
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("username" in body) ||
+    !("password" in body) ||
+    typeof body.username !== "string" ||
+    typeof body.password !== "string" ||
+    body.password.length < 1 ||
+    body.password.length > 256
+  ) {
+    return failure(400);
+  }
+
+  const username = normalizeUsername(body.username);
+  if (!username) return failure();
+
+  try {
+    const supabase = await createClient();
+
+    // Switching accounts always ends the previous session first.
+    await supabase.auth.signOut();
+
+    const email = await resolveUsernameEmail(username);
+    if (!email) return failure();
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password: body.password,
+    });
+
+    if (error) return failure();
+
+    return NextResponse.json({ ok: true }, { headers: privateHeaders });
+  } catch {
+    return failure(503);
+  }
+}
