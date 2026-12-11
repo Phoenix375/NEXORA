@@ -149,7 +149,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
           <div className="welcome-row"><div><h1>{greeting}, {displayName}.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
           {search.trim() && <section className="search-feedback" aria-live="polite">
             <strong>Search results</strong>
-            {loadErrors.courses || loadErrors.materials || loadErrors.topics ? <p>Some results could not be loaded. Try refreshing the page.</p> : <>
+            {loadErrors.courses || loadErrors.materials || loadErrors.topics ? <p>Some results could not be loaded.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button> : <>
               {matchingCourses.map(course => <p key={course.id}><b>{course.code}</b> · {course.title}</p>)}
               {matchingMaterials.map(material => <p key={material.id}>Material · {material.title}</p>)}
               {matchingTopics.map(topic => <p key={topic.id}>Topic · {topic.name}</p>)}
@@ -171,7 +171,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                {loadErrors.courses ? <div className="empty-state compact"><strong>Courses couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : courses.length ? <div className="dashboard-course-list">{courses.map(course => <article className="dashboard-course-row" key={course.id}><div className="course-monogram">{course.code.slice(0,2).toUpperCase()}</div><div className="dashboard-course-copy"><strong>{course.title}</strong><span>{course.code}{course.instructor ? " · " + course.instructor : ""}</span></div><Icon name="chevron" size={16}/></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you create or join a course, it will appear here.</p></div>}
+                {loadErrors.courses ? <div className="empty-state compact"><strong>Courses couldn&apos;t load</strong><p>Please refresh to try again.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button></div> : courses.length ? <div className="dashboard-course-list">{courses.map(course => <article className="dashboard-course-row" key={course.id}><div className="course-monogram">{course.code.slice(0,2).toUpperCase()}</div><div className="dashboard-course-copy"><strong>{course.title}</strong><span>{course.code}{course.instructor ? " · " + course.instructor : ""}</span></div><Icon name="chevron" size={16}/></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you create or join a course, it will appear here.</p></div>}
               </section>
 
               <section className="panel activity-panel">
