@@ -46,7 +46,7 @@ function storeCookies(response) {
     if (split < 1) continue;
     const name = pair.slice(0, split).trim();
     const value = pair.slice(split + 1).trim();
-    if (value === "" || attributes.some(item => /^\\s*max-age=0\\s*$/i.test(item))) cookies.delete(name);
+    if (value === "" || attributes.some(item => /^\s*max-age=0\s*$/i.test(item))) cookies.delete(name);
     else cookies.set(name, value);
   }
 }
@@ -93,7 +93,7 @@ try {
 
   let ready = false;
   for (let attempt = 0; attempt < 90; attempt += 1) {
-    if (server.exitCode !== null) throw new Error(`Next.js exited early:\\n${output}`);
+    if (server.exitCode !== null) throw new Error(`Next.js exited early:\n${output}`);
     try {
       const response = await fetch(`http://127.0.0.1:${port}/sign-in`);
       if (response.ok) { ready = true; break; }
@@ -123,7 +123,7 @@ try {
   assert.equal((await logout.json()).ok, true);
   const protectedAfterLogout = await request("/");
   assert.equal(protectedAfterLogout.status, 307, "Dashboard must redirect after logout");
-  assert.match(protectedAfterLogout.headers.get("location") ?? "", /\\/sign-in/);
+  assert.match(protectedAfterLogout.headers.get("location") ?? "", /\/sign-in/);
 
   const wrongPassword = await request("/api/auth/sign-in", "POST", { username, password: "Wrong-password-123!" });
   const unknownUsername = await request("/api/auth/sign-in", "POST", { username: "unknown_user_9382", password: "Wrong-password-123!" });
