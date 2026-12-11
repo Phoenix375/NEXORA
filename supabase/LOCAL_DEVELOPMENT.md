@@ -16,7 +16,32 @@ From the repository root:
 npx --yes supabase@3.5.0 start
 ```
 
-The CLI prints local API, database, Studio, and Mailpit URLs and local-only keys. Keep these values on your machine; do not copy them into Vercel or commit them.
+The CLI prints local API, database, Studio, Mailpit URLs and local-only keys. Keep these values on your machine; do not copy them into Vercel or commit them.
+
+## Configure the local Next.js app
+
+Copy the example file and fill it with the values from the local Supabase CLI:
+
+```bash
+cp .env.example .env.local
+npx --yes supabase@3.5.0 status --output env
+```
+
+Map the CLI output as follows:
+
+- `API_URL` → `NEXT_PUBLIC_SUPABASE_URL`
+- `ANON_KEY` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SERVICE_ROLE_KEY` → `SUPABASE_SERVICE_ROLE_KEY`
+
+The service-role key is server-only. Never prefix it with `NEXT_PUBLIC_`, expose it to browser code, or commit it. `.env.local` is ignored by Git.
+
+Then start the application:
+
+```bash
+npm run dev
+```
+
+The local Auth configuration uses email confirmation and the `localhost:3000` callback. Inspect verification and recovery messages in the local Mailpit inbox printed by `supabase start`.
 
 ## Rebuild the local database
 
@@ -25,14 +50,16 @@ npx --yes supabase@3.5.0 db reset
 npx --yes supabase@3.5.0 migration list
 ```
 
-The reset is destructive to the **local Docker database only**. It replays every committed migration from an empty local database. The expected migration versions are:
+The reset is destructive to the **local Docker database only**. It replays every committed migration from an empty local database. The expected migration versions on this feature branch are:
 
 - `20261205193409` — `nexora_core_foundation`
 - `20261205193418` — `nexora_music_and_preferences_rls_fix`
 - `20261205211453` — `nexora_security_hardening`
 - `20261205211516` — `nexora_security_fk_indexes`
+- `20261211113050` — `auth_username_policy`
+- `20261211120512` — `auth_login_rate_limits`
 
-The local Auth email confirmation flow is enabled. Use the local Mailpit inbox shown by `supabase start` to inspect test confirmation emails.
+The username policy migration enforces normalized ASCII usernames, length and allowed-character constraints, uniqueness, and immutability after assignment. The rate-limit migration stores only HMAC-derived identity/IP keys in the private schema; its callable function is restricted to the service role.
 
 ## Stop the stack
 
@@ -47,7 +74,10 @@ npx --yes supabase@3.5.0 stop
 - Do not use production credentials, real user emails, or production data in local tests.
 - Local default keys are for local development only. Never deploy them.
 - The GitHub Actions workflow starts a fresh local stack and replays migrations without hosted-project credentials.
+- The two auth migrations are committed to the feature branch; they have **not** been applied to the hosted Supabase project.
 
 ## Current validation status
 
-The original migration files have been restored from the hosted project's recorded migration statements. The local stack replay still needs to pass in GitHub Actions or on a Docker-capable developer machine before schema parity or auth-cookie compatibility can be declared verified.
+GitHub Actions run [`48780707751`](https://github.com/Phoenix375/NEXORA/actions/runs/48780707751) completed successfully on 11 December 2026. It passed dependency audit, lint, TypeScript, production build, complete local migration replay, username policy/immutability tests, durable per-username and per-IP throttling tests, Supabase SSR cookie lifecycle, Next.js Route Handler cookie lifecycle, and the real NEXORA sign-in/Dashboard integration test. The integration test also verifies real course/deadline data, owner-scoped task completion, saved audio preferences, unverified registration blocking, and generic recovery responses with local Mailpit delivery.
+
+No hosted database, production credentials, production deployment, or `main` branch merge was used.
