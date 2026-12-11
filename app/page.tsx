@@ -47,6 +47,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [dataLoading, setDataLoading] = useState(true);
+  const [searchResults, setSearchResults] = useState<any>(null);
   const [dark, setDark] = useState(false);
   useEffect(() => {
     let active = true;
@@ -57,6 +58,20 @@ export default function DashboardPage() {
     }).then(data => { if (active && data) setDashboardData(data); }).catch(() => { if (active) setNotice("Your dashboard data could not be loaded. Please refresh in a moment."); }).finally(() => { if (active) setDataLoading(false); });
     return () => { active = false; };
   }, [router]);
+  useEffect(() => {
+    const query = search.trim();
+    if (query.length < 2) { setSearchResults(null); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/search?q=" + encodeURIComponent(query), { cache: "no-store" });
+        if (response.status === 401) { router.replace("/sign-in"); return; }
+        const result = await response.json();
+        if (active) setSearchResults(result);
+      } catch { if (active) setSearchResults({ courses: [], materials: [], error: true }); }
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search, router]);
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("nexora-theme");
     if (savedTheme === "dark") setDark(true);
