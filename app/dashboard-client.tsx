@@ -149,7 +149,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
           <div className="welcome-row"><div><h1>{greeting}, {displayName}.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
           {search.trim() && <section className="search-feedback" aria-live="polite">
             <strong>Search results</strong>
-            {loadErrors.courses || loadErrors.materials || loadErrors.topics ? <p>Some results could not be loaded.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button> : <>
+            {loadErrors.courses || loadErrors.materials || loadErrors.topics ? <><p>Some results could not be loaded.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button></> : <>
               {matchingCourses.map(course => <p key={course.id}><b>{course.code}</b> · {course.title}</p>)}
               {matchingMaterials.map(material => <p key={material.id}>Material · {material.title}</p>)}
               {matchingTopics.map(topic => <p key={topic.id}>Topic · {topic.name}</p>)}
