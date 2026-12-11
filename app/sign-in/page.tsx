@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -11,6 +11,13 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("verification") === "invalid") setInfo("That verification or recovery link is invalid or expired. Request a new link.");
+    if (params.get("password") === "updated") setInfo("Your password was updated. Sign in with your new password.");
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +65,7 @@ export default function SignInPage() {
           <p>Sign in to continue your learning journey.</p>
         </div>
 
+        {info && <p className="auth-success" role="status">{info}</p>}
         <form className="auth-form" onSubmit={submit}>
           <label htmlFor="username">Username</label>
           <input id="username" name="username" autoComplete="username" autoCapitalize="none"
