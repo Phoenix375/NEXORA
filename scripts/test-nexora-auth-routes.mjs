@@ -59,7 +59,7 @@ async function request(pathname, method = "GET", body) {
   const response = await fetch(`http://127.0.0.1:${port}${pathname}`, {
     method,
     headers: {
-      ...(method === "POST" ? { Origin: `http://127.0.0.1:${port}` } : {}),
+      ...(method === "POST" ? { Origin: `http://localhost:${port}` } : {}),
       ...(body ? { "Content-Type": "application/json" } : {}),
       "x-real-ip": "127.0.0.1",
       ...(cookies.size ? { Cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join("; ") } : {}),
