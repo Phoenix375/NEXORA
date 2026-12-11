@@ -1,7 +1,7 @@
 name: Supabase local migration and Auth checks
 
 permissions:
-  contents: read
+  contents: write
 
 on:
   push:
@@ -11,6 +11,9 @@ on:
       - "supabase/**"
       - "scripts/test-local-ssr-auth.mjs"
       - "scripts/test-next-route-handler-auth.mjs"
+      - "scripts/test-username-policy.mjs"
+      - "scripts/auth-username-policy-migration.sql"
+      - "scripts/prepare-username-policy-migration.sh"
       - ".github/workflows/supabase-local-checks.yml"
   pull_request:
     branches:
@@ -19,6 +22,9 @@ on:
       - "supabase/**"
       - "scripts/test-local-ssr-auth.mjs"
       - "scripts/test-next-route-handler-auth.mjs"
+      - "scripts/test-username-policy.mjs"
+      - "scripts/auth-username-policy-migration.sql"
+      - "scripts/prepare-username-policy-migration.sh"
       - ".github/workflows/supabase-local-checks.yml"
 
 jobs:
@@ -35,16 +41,28 @@ jobs:
           version: 3.5.0
       - name: Start isolated local Supabase stack
         run: supabase start
-      - name: Rebuild local database from committed migrations
+      - name: Generate timestamped username policy migration with Supabase CLI
+        if: github.event_name == 'push'
+        run: bash scripts/prepare-username-policy-migration.sh
+      - name: Rebuild local database from committed and generated migrations
         run: supabase db reset
       - name: Verify local migration history
         run: supabase migration list
       - name: Install pinned Next.js and Supabase test dependencies
         run: npm install --no-save --package-lock=false --ignore-scripts next@15.5.29 react@19.3.1 react-dom@19.3.1 @supabase/ssr@0.12.7 @supabase/supabase-js@2.114.0
+      - name: Load isolated local Supabase connection values
+        shell: bash
+        run: supabase status --output env > "$RUNNER_TEMP/supabase.env"
+      - name: Test username constraints and immutability as authenticated users
+        shell: bash
+        run: |
+          set -a
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+          node scripts/test-username-policy.mjs
       - name: Test cookie-backed SSR sign-in, refresh, and logout with a disposable local user
         shell: bash
         run: |
-          supabase status --output env > "$RUNNER_TEMP/supabase.env"
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
@@ -56,6 +74,24 @@ jobs:
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-next-route-handler-auth.mjs
+      - name: Commit CLI-generated migration to the feature branch after all tests pass
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          generated="$(find supabase/migrations -maxdepth 1 -type f -name '*_auth_username_policy.sql' -print -quit)"
+          if [[ -z "$generated" ]]; then
+            echo "Expected generated migration file is missing." >&2
+            exit 1
+          fi
+          if git diff --quiet -- "$generated"; then
+            echo "No generated migration changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$generated"
+          git commit -m "feat(auth): enforce username policy"
+          git push origin "HEAD:$GITHUB_REF_NAME"
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop
