@@ -43,7 +43,8 @@ const navGroups: { label?: string; items: { label: string; icon: IconName; activ
 ];
 
 type DashboardProps = {
-  profile: { displayName: string; username: string };
+  profile: { displayName: string; username: string; soundEffectsEnabled: boolean };
+  musicEnabled: boolean;
   courses: { id: string; code: string; title: string; instructor: string | null; semester: string | null }[];
   deadlines: { id: string; title: string; notes: string; dueAt: string; category: string; courseTitle: string | null }[];
   activity: { id: string; title: string; assessmentType: string; status: string; startedAt: string }[];
@@ -52,7 +53,7 @@ type DashboardProps = {
   loadErrors: { courses: boolean; deadlines: boolean; activity: boolean; materials: boolean; topics: boolean };
 };
 
-export default function DashboardPage({ profile, courses, deadlines, activity, materials, topics, loadErrors }: DashboardProps) {
+export default function DashboardPage({ profile, musicEnabled, courses, deadlines, activity, materials, topics, loadErrors }: DashboardProps) {
   type ThemeMode = "light" | "dark" | "auto";
   const [themeMode, setThemeMode] = useState<ThemeMode>("auto");
   const [themeReady, setThemeReady] = useState(false);
@@ -77,6 +78,10 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [musicPreference, setMusicPreference] = useState(musicEnabled);
+  const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(profile.soundEffectsEnabled);
+  const [savingAudio, setSavingAudio] = useState(false);
   const [search, setSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [question, setQuestion] = useState("");
@@ -104,6 +109,31 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
       else setNotice("We couldn't sign you out. Please try again.");
     } catch {
       setNotice("We couldn't sign you out. Please try again.");
+    }
+  };
+  const updateAudioPreference = async (key: "musicEnabled" | "soundEffectsEnabled", value: boolean) => {
+    const previous = key === "musicEnabled" ? musicPreference : soundEffectsEnabled;
+    if (key === "musicEnabled") setMusicPreference(value);
+    else setSoundEffectsEnabled(value);
+    setSavingAudio(true);
+    try {
+      const response = await fetch("/api/dashboard/audio-preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ [key]: value }),
+      });
+      if (!response.ok) throw new Error("Preference update failed");
+      setNotice(key === "musicEnabled"
+        ? "Music preference saved. Playback will be available when the Music Library is connected."
+        : "Interface sound preference saved for the NEXORA sound system.");
+    } catch {
+      if (key === "musicEnabled") setMusicPreference(previous);
+      else setSoundEffectsEnabled(previous);
+      setNotice("We couldn't save that audio preference. Please try again.");
+    } finally {
+      setSavingAudio(false);
     }
   };
   const completeTask = async (taskId: string) => {
@@ -139,7 +169,15 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
           <label className="searchbox"><Icon name="search" size={17}/><input ref={searchInputRef} aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
           <div className="top-actions">
             <button className="theme-switch" aria-label={`Change theme, current ${themeMode}`} aria-pressed={themeMode === "dark"} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{themeMode === "auto" ? "Auto" : themeMode === "dark" ? "Dark" : "Light"}</span></button>
-            <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
+            <div className="audio-control-wrap">
+              <button className="icon-button" aria-label="Audio preferences" aria-expanded={audioOpen} onClick={() => setAudioOpen(value => !value)}><Icon name="music"/></button>
+              {audioOpen && <div className="audio-menu" role="dialog" aria-label="Audio preferences">
+                <div className="audio-menu-head"><strong>Audio preferences</strong><button type="button" onClick={() => setAudioOpen(false)} aria-label="Close audio preferences"><Icon name="close" size={15}/></button></div>
+                <div className="audio-setting"><div className="audio-setting-copy"><strong>Music</strong><span>Playback is not connected yet.</span></div><button type="button" className="audio-toggle" aria-pressed={musicPreference} disabled={savingAudio} onClick={() => updateAudioPreference("musicEnabled", !musicPreference)}>{musicPreference ? "On" : "Off"}</button></div>
+                <div className="audio-setting"><div className="audio-setting-copy"><strong>Interface sound effects</strong><span>Saved for the NEXORA sound system.</span></div><button type="button" className="audio-toggle" aria-pressed={soundEffectsEnabled} disabled={savingAudio} onClick={() => updateAudioPreference("soundEffectsEnabled", !soundEffectsEnabled)}>{soundEffectsEnabled ? "On" : "Off"}</button></div>
+                <p className="audio-note">These preferences are saved to your account. Music playback and interface sounds will activate when their audio services are connected.</p>
+              </div>}
+            </div>
             <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
             <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>{initials}</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>{displayName}</strong><span>{profile.username ? "@" + profile.username : "Your NEXORA account"}</span><button onClick={signOut}>Switch account</button><button onClick={signOut}>Sign out</button></div>}</div>
           </div>
