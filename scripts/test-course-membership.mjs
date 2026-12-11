@@ -30,6 +30,7 @@ try {
   const owner = await createUser("owner");
   const student = await createUser("student");
   const inviteStudent = await createUser("invite");
+  const stranger = await createUser("stranger");
   const code = `CRS${randomUUID().replaceAll("-", "").slice(0, 5).toUpperCase()}`.slice(0, 8);
 
   const createdCourse = await admin.from("courses").insert({
@@ -57,6 +58,12 @@ try {
   if (joinedAgain.error) throw joinedAgain.error;
   assert.equal(joinedAgain.data, courseId, "Joining an existing membership should be idempotent");
 
+  const inaccessibleCourse = await stranger.client.from("courses").select("id").eq("id", courseId).maybeSingle();
+  if (inaccessibleCourse.error) throw inaccessibleCourse.error;
+  assert.equal(inaccessibleCourse.data, null, "Users without membership must not read a course");
+  const inaccessibleTopic = await stranger.client.from("course_topics").select("id").eq("id", topic.data.id).maybeSingle();
+  if (inaccessibleTopic.error) throw inaccessibleTopic.error;
+  assert.equal(inaccessibleTopic.data, null, "Users without membership must not read course topics");
   const visibleCourse = await student.client.from("courses").select("id, title").eq("id", courseId).single();
   if (visibleCourse.error) throw visibleCourse.error;
   assert.equal(visibleCourse.data.id, courseId, "Member should read enrolled course");
@@ -80,9 +87,24 @@ try {
   const joinedByInvite = await inviteStudent.client.rpc("join_course_by_invite", { p_token_hash: tokenHash });
   if (joinedByInvite.error) throw joinedByInvite.error;
   assert.equal(joinedByInvite.data, courseId, "Valid invitation should grant membership");
+  const invitedAgain = await inviteStudent.client.rpc("join_course_by_invite", { p_token_hash: tokenHash });
+  if (invitedAgain.error) throw invitedAgain.error;
+  assert.equal(invitedAgain.data, courseId, "Reusing an invitation for an existing member should be idempotent");
+  const invitationUsage = await admin.from("course_invitations").select("uses_count").eq("id", inviteRow.data.id).single();
+  if (invitationUsage.error) throw invitationUsage.error;
+  assert.equal(invitationUsage.data.uses_count, 1, "A repeat visit by an existing member must not consume another invitation use");
   const invitedMembership = await inviteStudent.client.from("course_memberships").select("role").eq("course_id", courseId).eq("member_user_id", inviteStudent.id).single();
   if (invitedMembership.error) throw invitedMembership.error;
   assert.equal(invitedMembership.data.role, "student");
+
+  const exhaustedToken = randomBytes(32).toString("base64url");
+  const exhaustedHash = createHash("sha256").update(exhaustedToken).digest("hex");
+  const exhaustedInvite = await admin.from("course_invitations").insert({ course_id: courseId, created_by: owner.id, token_hash: exhaustedHash, expires_at: new Date(Date.now() + 60_000).toISOString(), max_uses: 1 });
+  if (exhaustedInvite.error) throw exhaustedInvite.error;
+  const exhaustedJoin = await student.client.rpc("join_course_by_invite", { p_token_hash: exhaustedHash });
+  if (exhaustedJoin.error) throw exhaustedJoin.error;
+  const secondExhaustedJoin = await stranger.client.rpc("join_course_by_invite", { p_token_hash: exhaustedHash });
+  assert.ok(secondExhaustedJoin.error, "Invitation use limits must be enforced");
 
   const expiredTokenHash = createHash("sha256").update(randomBytes(32).toString("base64url")).digest("hex");
   const expired = await admin.from("course_invitations").insert({
@@ -93,7 +115,7 @@ try {
   const expiredJoin = await inviteStudent.client.rpc("join_course_by_invite", { p_token_hash: expiredTokenHash });
   assert.ok(expiredJoin.error, "Expired invitation must not grant membership");
 
-  process.stdout.write("PASS: course owner membership, case-insensitive join codes, idempotent membership, member read/write isolation, hashed invitation links and expiry checks.\\n");
+  process.stdout.write("PASS: owner membership, case-insensitive join codes, idempotent joins, member isolation, hashed invitation links, expiry and use limits.\\n");
 } finally {
   await Promise.all(clients.map(client => client.auth.signOut().catch(() => undefined)));
   for (const id of users) {
