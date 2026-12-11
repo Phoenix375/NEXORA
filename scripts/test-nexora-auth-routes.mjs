@@ -129,6 +129,19 @@ try {
   assert.ok(dashboardHtml.includes("NEXORA Live Test Course"), "Dashboard should render the signed-in user's real course");
   assert.ok(dashboardHtml.includes("NEXORA Live Test Deadline"), "Dashboard should render the signed-in user's real upcoming task");
 
+  const musicPreference = await request("/api/dashboard/audio-preferences", "POST", { musicEnabled: true });
+  assert.equal(musicPreference.status, 200, "Music preference should save for the signed-in user");
+  const soundPreference = await request("/api/dashboard/audio-preferences", "POST", { soundEffectsEnabled: false });
+  assert.equal(soundPreference.status, 200, "Sound-effect preference should save for the signed-in user");
+  const { data: storedAudioPreferences, error: storedAudioError } = await admin
+    .from("user_preferences").select("preferences").eq("user_id", userId).maybeSingle();
+  if (storedAudioError) throw storedAudioError;
+  assert.equal(storedAudioPreferences?.preferences?.music_enabled, true, "Music preference should persist");
+  const { data: storedProfilePreferences, error: storedProfileError } = await admin
+    .from("profiles").select("sound_effects_enabled").eq("id", userId).maybeSingle();
+  if (storedProfileError) throw storedProfileError;
+  assert.equal(storedProfilePreferences?.sound_effects_enabled, false, "Sound-effect preference should persist");
+
   const completeTask = await request(`/api/dashboard/tasks/${taskId}/complete`, "POST");
   assert.equal(completeTask.status, 200, "The owner should be able to complete their Dashboard task");
   assert.equal((await completeTask.json()).ok, true);
