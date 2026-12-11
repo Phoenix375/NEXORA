@@ -153,3 +153,5 @@
 .auth-mobile-brand{display:none;color:#191a3d;margin-bottom:44px}
 @media(max-width:800px){.auth-shell{grid-template-columns:1fr}.auth-aside{display:none}.auth-main{min-height:100vh;padding:34px 24px 22px}.auth-mobile-brand{display:flex}.auth-form-wrap{margin:auto 0}.auth-form-wrap h2{font-size:27px}}
 @media(prefers-reduced-motion:reduce){.auth-form input,.auth-submit{transition:none}}
+
+.auth-hint{font-size:10px;color:#77799c;line-height:1.55;margin:-3px 0 5px}.auth-success{padding:12px 13px;border:1px solid #b9dfc7;background:#f0faf3;color:#23633b;border-radius:10px;font-size:12px;line-height:1.6}
