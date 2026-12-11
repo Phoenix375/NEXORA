@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeUsername, resolveUsernameEmail } from "@/lib/supabase/username-identity";
+import { allowLoginAttempt } from "@/lib/supabase/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,9 @@ export async function POST(request: NextRequest) {
   if (!username) return failure();
 
   try {
+    const forwardedIp = request.headers.get("x-real-ip") ?? "unknown";
+    if (!(await allowLoginAttempt(username, forwardedIp))) return failure(429);
+
     const supabase = await createClient();
 
     // Switching accounts always ends the previous session first.
