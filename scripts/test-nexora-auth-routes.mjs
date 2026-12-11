@@ -108,7 +108,7 @@ try {
   assert.ok(ready, `Next.js did not become ready:\\n${output}`);
 
   const login = await request("/api/auth/sign-in", "POST", { username: username.toUpperCase(), password });
-  process.stdout.write(`DEBUG sign-in status: ${login.status}; response: ${JSON.stringify(await login.clone().json().catch(() => ({})))}; cookie names: ${[...cookies.keys()].join(",")}\\n`);
+  debug(`sign-in status=${login.status}; cookie names=${[...cookies.keys()].join(",")}`);
   assert.equal(login.status, 200, "A verified user should sign in by case-insensitive username");
   assert.match(login.headers.get("cache-control") ?? "", /private.*no-store/i);
   assert.ok(cookies.size > 0, "Successful username sign-in must set SSR session cookies");
@@ -151,12 +151,14 @@ try {
     email: signupEmail,
     password: signupPassword,
   });
+  debug(`registration status=${registration.status}; cookie names=${[...cookies.keys()].join(",")}`);
   assert.equal(registration.status, 202, "Registration must return a generic accepted response");
   const registrationBody = await registration.json();
   assert.equal(JSON.stringify(registrationBody).includes(signupEmail), false, "Registration response must not reveal private email");
   const { data: signupProfile, error: signupProfileError } = await admin
     .from("profiles").select("id").eq("username", signupUsername).maybeSingle();
   if (signupProfileError) throw signupProfileError;
+  debug(`registration profile found=${Boolean(signupProfile?.id)}`);
   assert.ok(signupProfile?.id, "Registration should reserve the username in the profile");
   signupUserId = signupProfile.id;
   const { data: signupAuth, error: signupAuthError } = await admin.auth.admin.getUserById(signupUserId);
