@@ -194,6 +194,18 @@ try {
   const unverifiedLogin = await request("/api/auth/sign-in", "POST", { username: signupUsername, password: signupPassword });
   assert.equal(unverifiedLogin.status, 401, "Unverified recovery email must block sign-in");
 
+  const recovery = await request("/api/auth/recover", "POST", { username });
+  const unknownRecovery = await request("/api/auth/recover", "POST", { username: "unknown_user_9382" });
+  assert.equal(recovery.status, 200, "Recovery request should return a generic response");
+  assert.deepEqual(await recovery.json(), await unknownRecovery.json(), "Known and unknown usernames must receive identical recovery responses");
+  const mailpitResponse = await fetch("http://127.0.0.1:54324/api/v1/messages");
+  assert.equal(mailpitResponse.status, 200, "Local Mailpit should expose the test inbox");
+  const mailpit = await mailpitResponse.json();
+  const recoveryEmailReceived = (mailpit.messages ?? []).some((message) =>
+    (message.To ?? []).some((recipient) => recipient.Address === email)
+  );
+  assert.ok(recoveryEmailReceived, "A recovery email should be delivered to the verified private email in local Mailpit");
+
   debug("PASS: actual NEXORA username sign-in and protected Dashboard checks completed.");
 } catch (error) {
   const directory = process.env.RUNNER_TEMP ?? "/tmp";
