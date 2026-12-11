@@ -19,7 +19,6 @@ on:
       - "scripts/test-username-policy.mjs"
       - "scripts/test-auth-rate-limits.mjs"
       - "scripts/test-nexora-auth-routes.mjs"
-      - "scripts/test-nexora-auth-routes.mjs"
       - "scripts/prepare-auth-login-rate-limit-migration.sh"
       - "scripts/auth-username-policy-migration.sql"
       - "scripts/prepare-username-policy-migration.sh"
@@ -38,6 +37,7 @@ on:
       - "scripts/test-next-route-handler-auth.mjs"
       - "scripts/test-username-policy.mjs"
       - "scripts/test-auth-rate-limits.mjs"
+      - "scripts/test-nexora-auth-routes.mjs"
       - "scripts/prepare-auth-login-rate-limit-migration.sh"
       - "scripts/auth-username-policy-migration.sql"
       - "scripts/prepare-username-policy-migration.sh"
@@ -110,13 +110,6 @@ jobs:
           set +a
           node scripts/test-next-route-handler-auth.mjs
       - name: Test actual NEXORA username sign-in and protected Dashboard routes
-        shell: bash
-        run: |
-          set -a
-          source "$RUNNER_TEMP/supabase.env"
-          set +a
-          node scripts/test-nexora-auth-routes.mjs
-      - name: Test real NEXORA username sign-in and authenticated Dashboard
         shell: bash
         run: |
           set -a
