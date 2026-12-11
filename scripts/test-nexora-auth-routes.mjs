@@ -23,6 +23,8 @@ const username = `student_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)
 const displayName = "NEXORA Test Student";
 let userId;
 let signupUserId;
+let courseId;
+let taskId;
 let server;
 const port = 3000;
 const cookies = new Map();
@@ -106,6 +108,15 @@ try {
   assert.equal(dashboard.status, 200, "Authenticated user should reach the Dashboard");
   const dashboardHtml = await dashboard.text();
   assert.ok(dashboardHtml.includes(displayName), "Dashboard should display the authenticated profile name");
+  assert.ok(dashboardHtml.includes("NEXORA Live Test Course"), "Dashboard should render the signed-in user's real course");
+  assert.ok(dashboardHtml.includes("NEXORA Live Test Deadline"), "Dashboard should render the signed-in user's real upcoming task");
+
+  const completeTask = await request(`/api/dashboard/tasks/${taskId}/complete`, "POST");
+  assert.equal(completeTask.status, 200, "The owner should be able to complete their Dashboard task");
+  assert.equal((await completeTask.json()).ok, true);
+  const { data: completedTask, error: completedTaskError } = await admin.from("study_tasks").select("completed_at").eq("id", taskId).maybeSingle();
+  if (completedTaskError) throw completedTaskError;
+  assert.ok(completedTask?.completed_at, "Task completion should persist in Supabase");
 
   const alreadySignedIn = await request("/sign-in");
   debug(`signed-in /sign-in status=${alreadySignedIn.status}; location=${alreadySignedIn.headers.get("location") ?? "none"}`);
