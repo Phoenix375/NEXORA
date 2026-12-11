@@ -43,12 +43,14 @@ async function createAuthenticatedTestUser(label) {
   if (signedIn.error) throw signedIn.error;
   assert.equal(signedIn.data.user?.id, userId);
 
+  // The existing auth.users trigger creates the profile automatically.
   const profile = await client.from("profiles")
-    .insert({ id: userId, username: null })
-    .select("id")
+    .select("id, username")
+    .eq("id", userId)
     .single();
   if (profile.error) throw profile.error;
   assert.equal(profile.data.id, userId);
+  assert.equal(profile.data.username, null);
 
   return { client, userId };
 }
@@ -73,7 +75,7 @@ try {
     "éclair",
     " leading",
     "trailing ",
-    "tab\tname",
+    "tab\\tname",
     "dot.name",
   ];
 
@@ -116,7 +118,7 @@ try {
   if (maxLength.error) throw maxLength.error;
   assert.equal(maxLength.data.id, secondary.userId, "A valid 32-character username must be accepted");
 
-  process.stdout.write("Username policy tests passed: ASCII/lowercase/length checks, valid boundaries, uniqueness, immutable assignment, and editable non-username profile fields.\n");
+  process.stdout.write("Username policy tests passed: ASCII/lowercase/length checks, valid boundaries, uniqueness, immutable assignment, and editable non-username profile fields.\\n");
 } finally {
   await Promise.all(clients.map((client) => client.auth.signOut().catch(() => undefined)));
   for (const userId of createdUsers) {
