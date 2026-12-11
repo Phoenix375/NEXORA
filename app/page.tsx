@@ -11,8 +11,9 @@ export default async function DashboardPage() {
 
   if (authError || typeof userId !== "string") redirect("/sign-in");
 
-  const [profileResult, coursesResult, deadlinesResult, activityResult, materialsResult, topicsResult] = await Promise.all([
-    supabase.from("profiles").select("display_name, username").eq("id", userId).maybeSingle(),
+  const [profileResult, preferencesResult, coursesResult, deadlinesResult, activityResult, materialsResult, topicsResult] = await Promise.all([
+    supabase.from("profiles").select("display_name, username, sound_effects_enabled").eq("id", userId).maybeSingle(),
+    supabase.from("user_preferences").select("preferences").eq("user_id", userId).maybeSingle(),
     supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(12),
     supabase.from("study_tasks").select("id, title, notes, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
     supabase.from("assessment_attempts").select("id, title, assessment_type, status, started_at").eq("user_id", userId).order("started_at", { ascending: false }).limit(5),
@@ -23,7 +24,12 @@ export default async function DashboardPage() {
   const profile = {
     displayName: profileResult.data?.display_name ?? "",
     username: profileResult.data?.username ?? "",
+    soundEffectsEnabled: profileResult.data?.sound_effects_enabled ?? true,
   };
+  const storedPreferences = preferencesResult.data?.preferences;
+  const musicEnabled = storedPreferences && typeof storedPreferences === "object" && !Array.isArray(storedPreferences)
+    ? (storedPreferences as Record<string, unknown>).music_enabled === true
+    : false;
   const courses = (coursesResult.data ?? []).map((course) => ({
     id: course.id,
     code: course.code,
@@ -62,6 +68,7 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       profile={profile}
+      musicEnabled={musicEnabled}
       courses={courses}
       deadlines={deadlines}
       activity={activity}
