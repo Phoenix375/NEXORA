@@ -48,6 +48,7 @@ export default function DashboardPage() {
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [dataLoading, setDataLoading] = useState(true);
   const [searchResults, setSearchResults] = useState<any>(null);
+  const [search, setSearch] = useState("");
   const [dark, setDark] = useState(false);
   useEffect(() => {
     let active = true;
@@ -84,7 +85,6 @@ export default function DashboardPage() {
   });
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [question, setQuestion] = useState("");
   const [notice, setNotice] = useState("");
   const today = useMemo(() => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
