@@ -105,6 +105,7 @@ try {
   assert.ok(ready, `Next.js did not become ready:\\n${output}`);
 
   const login = await request("/api/auth/sign-in", "POST", { username: username.toUpperCase(), password });
+  process.stdout.write(`DEBUG sign-in status: ${login.status}; cookie names: ${[...cookies.keys()].join(",")}\\n`);
   assert.equal(login.status, 200, "A verified user should sign in by case-insensitive username");
   assert.match(login.headers.get("cache-control") ?? "", /private.*no-store/i);
   assert.ok(cookies.size > 0, "Successful username sign-in must set SSR session cookies");
@@ -113,22 +114,27 @@ try {
   assert.equal(JSON.stringify(loginBody).includes(email), false, "Private recovery email must not be returned");
 
   const dashboard = await request("/");
+  process.stdout.write(`DEBUG Dashboard status: ${dashboard.status}; location: ${dashboard.headers.get("location") ?? "none"}\\n`);
   assert.equal(dashboard.status, 200, "Authenticated user should reach the Dashboard");
   const dashboardHtml = await dashboard.text();
   assert.ok(dashboardHtml.includes(displayName), "Dashboard should display the authenticated profile name");
 
   const alreadySignedIn = await request("/sign-in");
+  process.stdout.write(`DEBUG signed-in /sign-in status: ${alreadySignedIn.status}; location: ${alreadySignedIn.headers.get("location") ?? "none"}\\n`);
   assert.equal(alreadySignedIn.status, 307, "Authenticated users should not remain on the sign-in page");
 
   const logout = await request("/api/auth/sign-out", "POST");
+  process.stdout.write(`DEBUG sign-out status: ${logout.status}; cookie names after sign-out: ${[...cookies.keys()].join(",")}\\n`);
   assert.equal(logout.status, 200);
   assert.equal((await logout.json()).ok, true);
   const protectedAfterLogout = await request("/");
+  process.stdout.write(`DEBUG Dashboard after logout: ${protectedAfterLogout.status}; location: ${protectedAfterLogout.headers.get("location") ?? "none"}\\n`);
   assert.equal(protectedAfterLogout.status, 307, "Dashboard must redirect after logout");
   assert.match(protectedAfterLogout.headers.get("location") ?? "", /\/sign-in/);
 
   const wrongPassword = await request("/api/auth/sign-in", "POST", { username, password: "Wrong-password-123!" });
   const unknownUsername = await request("/api/auth/sign-in", "POST", { username: "unknown_user_9382", password: "Wrong-password-123!" });
+  process.stdout.write(`DEBUG invalid credential statuses: ${wrongPassword.status}/${unknownUsername.status}\\n`);
   assert.equal(wrongPassword.status, 401);
   assert.equal(unknownUsername.status, 401);
   assert.deepEqual(await wrongPassword.json(), await unknownUsername.json(), "Unknown username and wrong password must be indistinguishable");
