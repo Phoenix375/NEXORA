@@ -51,7 +51,7 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Course creation failed.");
       window.location.assign("/courses/" + result.course.id);
-    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't create that course."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "We could not create that course."); }
     finally { setBusy(false); }
   }
 
@@ -63,9 +63,9 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
     try {
       const response = await fetch("/api/courses/join", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(token ? { inviteToken: token } : { code: value.toUpperCase() }) });
       const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error ?? "We couldn't join that course.");
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "We could not join that course.");
       window.location.assign("/courses/" + result.courseId);
-    } catch (e) { setError(e instanceof Error ? e.message : "We couldn't join that course."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "We could not join that course."); }
     finally { setBusy(false); }
   }
 
