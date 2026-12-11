@@ -45,7 +45,7 @@ const navGroups: { label?: string; items: { label: string; icon: IconName; activ
 type DashboardProps = {
   profile: { displayName: string; username: string };
   courses: { id: string; code: string; title: string; instructor: string | null; semester: string | null }[];
-  deadlines: { id: string; title: string; dueAt: string; category: string; courseTitle: string | null }[];
+  deadlines: { id: string; title: string; notes: string; dueAt: string; category: string; courseTitle: string | null }[];
   activity: { id: string; title: string; assessmentType: string; status: string; startedAt: string }[];
   materials: { id: string; title: string }[];
   topics: { id: string; name: string }[];
@@ -75,6 +75,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
   }, [themeMode, themeReady]);
   const toggleTheme = () => setThemeMode(current => current === "light" ? "dark" : current === "dark" ? "auto" : "light");
   const [deadlineOpen, setDeadlineOpen] = useState(false);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [question, setQuestion] = useState("");
@@ -92,6 +93,19 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
       else setNotice("We couldn't sign you out. Please try again.");
     } catch {
       setNotice("We couldn't sign you out. Please try again.");
+    }
+  };
+  const completeTask = async (taskId: string) => {
+    if (completingTaskId) return;
+    setCompletingTaskId(taskId);
+    try {
+      const response = await fetch(`/api/dashboard/tasks/${taskId}/complete`, { method: "POST", credentials: "same-origin", cache: "no-store" });
+      if (response.ok) window.location.reload();
+      else setNotice("That task could not be marked complete. Refresh and try again.");
+    } catch {
+      setNotice("That task could not be marked complete. Check your connection and try again.");
+    } finally {
+      setCompletingTaskId(null);
     }
   };
   const displayName = profile.displayName || profile.username || "student";
@@ -174,7 +188,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
         </div>
       </section>
 
-      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{deadlines.length ? <div className="drawer-deadline-list">{deadlines.map(item => <article className="dashboard-deadline-row" key={item.id}><span className="deadline-date">{formatDate(item.dueAt)}</span><div><strong>{item.title}</strong><span>{item.courseTitle ?? item.category}</span></div></article>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you add due dates to your study tasks, they will appear here.</p></div>}</aside></div>}
+      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{deadlines.length ? <div className="drawer-deadline-list">{deadlines.map(item => <article className="drawer-task-row" key={item.id}><div className="drawer-task-copy"><strong>{item.title}</strong><span>{item.courseTitle ?? item.category} · Due {formatDate(item.dueAt)}</span>{item.notes && <p>{item.notes}</p>}</div><button className="complete-task-button" disabled={Boolean(completingTaskId)} onClick={() => completeTask(item.id)}>{completingTaskId === item.id ? "Saving…" : "Mark complete"}</button></article>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you add due dates to your study tasks, they will appear here.</p></div>}</aside></div>}
 
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={15}/></button></div>}
     </main>
