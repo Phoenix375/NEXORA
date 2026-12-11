@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+existing="$(find supabase/migrations -maxdepth 1 -type f -name '*_auth_login_rate_limits.sql' -print -quit)"
+if [[ -n "$existing" ]]; then
+  echo "Login rate-limit migration already exists: $existing"
+  exit 0
+fi
+
 supabase migration new auth_login_rate_limits >/dev/null
 migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_auth_login_rate_limits.sql' -print | sort | tail -n 1)"
 if [[ -z "$migration_file" ]]; then
