@@ -19,7 +19,8 @@ export async function POST(request: Request) {
     if (userError || !userData.user) return NextResponse.json({ ok: false }, { status: 401, headers });
     const { error } = await supabase.auth.updateUser({ password: body.password });
     if (error) return NextResponse.json({ ok: false, error: "Password could not be updated. Request a new recovery link." }, { status: 400, headers });
-    return NextResponse.json({ ok: true }, { headers });
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    return NextResponse.json({ ok: true, signedOut: !signOutError }, { headers });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400, headers });
   }
