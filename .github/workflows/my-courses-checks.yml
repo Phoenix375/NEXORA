@@ -1,0 +1,75 @@
+name: NEXORA My Courses verification
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexora-my-courses-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - feat/my-courses-m1
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "supabase/**"
+      - "scripts/test-course-membership.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/my-courses-checks.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "supabase/**"
+      - "scripts/test-course-membership.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/my-courses-checks.yml"
+
+jobs:
+  verify-my-courses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
+      - name: Lint application
+        run: npm run lint
+      - name: Type-check application
+        run: npm run typecheck
+      - name: Build application
+        run: npm run build
+      - name: Start isolated local Supabase stack
+        run: supabase start
+      - name: Replay every migration into the disposable local database
+        run: supabase db reset
+      - name: Verify local migration history
+        run: supabase migration list
+      - name: Load isolated local Supabase connection values
+        shell: bash
+        run: supabase status --output env > "$RUNNER_TEMP/supabase.env"
+      - name: Test course membership, RLS and invitation links
+        shell: bash
+        run: |
+          set -a
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+          node scripts/test-course-membership.mjs
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: supabase stop
