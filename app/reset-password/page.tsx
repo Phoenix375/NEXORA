@@ -14,7 +14,7 @@ export default function ResetPasswordPage(){
       const response=await fetch("/api/auth/reset-password",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({password})});
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.ok){setError(result.error??"This recovery link is invalid or has expired. Request a new one.");return;}
-      router.replace("/sign-in?password=updated");
+      router.replace(result.signedOut ? "/sign-in?password=updated" : "/");
     }catch{setError("Your password could not be updated. Please try again.");}finally{setLoading(false);}
   }
   return <main className="auth-page"><section className="auth-card">
