@@ -72,8 +72,8 @@ async function emailActionLink(address) {
   const detailResponse = await fetch(`http://127.0.0.1:54324/api/v1/message/${encodeURIComponent(messageId)}`);
   assert.equal(detailResponse.status, 200, "Mailpit should return the full message");
   const detail = await detailResponse.json();
-  const body = [detail.HTML, detail.Text].filter(Boolean).join("\\n");
-  const match = body.match(/https?:\\/\\/[^\\s"'<>]*\\/auth\\/v1\\/verify[^\\s"'<>]*/i);
+  const body = [detail.HTML, detail.Text].filter(Boolean).join("\n");
+  const match = body.match(/https?:\/\/[^\s"'<>]*\/auth\/v1\/verify[^\s"'<>]*/i);
   assert.ok(match, "Verification/recovery email should contain a Supabase action link");
   return match[0].replaceAll("&amp;", "&");
 }
