@@ -104,7 +104,7 @@ create policy courses_member_select
   on public.courses for select to authenticated
   using (exists (
     select 1 from public.course_memberships m
-    where m.course_id = id and m.member_user_id = (select auth.uid())
+    where m.course_id = courses.id and m.member_user_id = (select auth.uid())
   ));
 
 -- Enrolled students may read course learning resources. Writes remain owner-scoped.
@@ -112,14 +112,14 @@ create policy course_topics_member_select
   on public.course_topics for select to authenticated
   using (exists (
     select 1 from public.course_memberships m
-    where m.course_id = course_id and m.member_user_id = (select auth.uid())
+    where m.course_id = course_topics.course_id and m.member_user_id = (select auth.uid())
   ));
 
 create policy study_materials_member_select
   on public.study_materials for select to authenticated
   using (exists (
     select 1 from public.course_memberships m
-    where m.course_id = course_id and m.member_user_id = (select auth.uid())
+    where m.course_id = study_materials.course_id and m.member_user_id = (select auth.uid())
   ));
 
 -- Join by a course's shareable join code without exposing owner-only write access.
