@@ -1,4 +1,4 @@
-# NEXORA Username Authentication — Design Spike and Threat Model
+# NEXORA Username Authentication — Implementation and Threat Model
 
 **Status:** Product policies approved; four migrations replayed successfully in isolated CI; Supabase SSR cookie lifecycle and real Next.js App Router HTTP cookie tests both passed in CI  
 **Updated:** 2026-12-11  
@@ -31,13 +31,9 @@ Implemented flow:
 6. Next.js establishes/refreshes the session using the supported SSR cookie pattern, and protected server routes independently verify the authenticated user.
 7. All database reads and writes remain scoped to the authenticated user; RLS is a second line of defence.
 
-The spike must compare:
-- A Next.js server route using a narrowly scoped server-only identity lookup and supported Auth APIs.
-- A Supabase Edge Function that returns a standard session result for the Next.js client to establish using the supported SSR/browser session pattern.
+Selected implementation: a same-origin Next.js Route Handler performs the private username lookup and calls the supported Supabase password-auth API. The request-scoped Supabase SSR client persists the resulting session through HttpOnly cookies. A separate Edge Function identity bridge was not selected because it would add another trust boundary without improving the Next.js cookie lifecycle. No custom token format or browser local-storage token persistence is used.
 
-Choose the simplest supported option that does not expose private email, service credentials, or identity mappings. Do not invent a custom token format or persist access/refresh tokens in local storage.
-
-## 3. Identity-bridge spike findings (2026-12-08)
+## 3. Historical identity-bridge spike findings (2026-12-08)
 
 ### Compatibility evidence
 
@@ -72,7 +68,7 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - Cookie attributes, refresh, logout, revocation, account-switch behavior, generic error equivalence, rate-limit behavior, and response cache headers.
 - A separate signup design that reserves usernames atomically and verifies the private recovery email before enabling recovery.
 
-**Spike conclusion:** the Next.js Route Handler + Supabase SSR cookie model remains the preferred direction. The standalone SSR cookie lifecycle has passed in isolated CI; the real Next.js 15.5.29 HTTP Route Handler compatibility test is now added and awaiting its first CI result. No production auth implementation, production schema changes, or live credentials have been added.
+**Historical spike conclusion (2026-12-08):** the Next.js Route Handler + Supabase SSR cookie model was selected for further validation. At that point, only the standalone SSR cookie lifecycle had passed. This status was superseded by the completed implementation and end-to-end local CI verification on 2026-12-11.
 
 ## 3. Signup and recovery
 
@@ -105,9 +101,9 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - Supabase project contains the existing NEXORA public schema and has RLS enabled on the inspected public tables.
 - Existing `public.profiles` has a case-insensitive unique index on `lower(btrim(username))`, and a 3–32 character check.
 - `public.profiles` has RLS policies for authenticated users to select, insert, and update only their own row; however, the update policy currently permits changing the username column. A database-level immutability guard is required to honour the approved product policy.
-- The `service_role` has SELECT access to `public.profiles`; this supports a server-only username-to-user-ID lookup, while Auth email retrieval can use the server-only Admin API. This is a proposed route, not yet implemented or integration-tested.
+- The `service_role` has SELECT access to `public.profiles`; this supports a server-only username-to-user-ID lookup, while Auth email retrieval can use the server-only Admin API. This informed the server-only resolver implemented and tested on 2026-12-11; see the current implementation section below.
 - Existing Supabase project currently has no Edge Functions.
-- Existing application package does not yet include Supabase JS or SSR packages.
+- At the time of the spike, the application package did not yet include Supabase JS or SSR packages. These dependencies are now installed and pinned.
 - Existing Supabase tables are empty; no test accounts were created.
 - Vercel environment variables were previously found to be unconfigured. No secrets are stored in the repository.
 - Supabase Auth and Next.js SSR compatibility must be proven before selecting the identity bridge.
@@ -150,7 +146,7 @@ The local-only configuration, migration replay, standalone SSR lifecycle, and Ne
 
 ## 8. Implementation gate
 
-Proceed with the Dashboard authentication foundation on the dedicated feature branch only. First complete the identity-bridge compatibility spike and automated tests in a disposable development context. Do not apply new production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
+The Dashboard authentication foundation was implemented and verified on the dedicated feature branch using synthetic local users only. Do not apply migrations to the hosted database, configure live secrets, deploy production, or merge to `main` without the separate approval gate.
 
 
 ## 7. Disposable local SSR cookie lifecycle test
@@ -166,7 +162,7 @@ The test:
 
 The workflow reads local-only connection values from `supabase status --output env`; no hosted credentials are configured or used. The test dependencies are pinned in the workflow and are not added to the production application dependency manifest.
 
-**Test boundary:** this is an isolated compatibility smoke test of Supabase SSR's cookie adapter and Auth session lifecycle. It is not yet an end-to-end Next.js HTTP Route Handler test, does not test the username-to-identity resolver, and does not establish that browser-visible cookie attributes are correct in a deployed environment. Those remain explicit follow-up tests before auth implementation can be considered complete. The GitHub Actions run passed on 2026-12-09. It verifies the adapter/session lifecycle only; the actual Next.js HTTP test below remains pending.
+**Historical test boundary (2026-12-09):** the initial smoke test covered only Supabase SSR's cookie adapter and Auth session lifecycle. The later 2026-12-11 CI run added and passed the Next.js HTTP Route Handler, real username resolver, protected Dashboard, email verification, and password recovery round-trip tests.
 
 
 ## 8. Next.js App Router HTTP compatibility test
