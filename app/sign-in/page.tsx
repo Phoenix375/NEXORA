@@ -1,12 +1,11 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export default function SignInPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +32,7 @@ export default function SignInPage() {
         return;
       }
 
-      const requested = searchParams.get("next") ?? "/";
+      const requested = new URLSearchParams(window.location.search).get("next") ?? "/";
       const safeDestination = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/";
       router.replace(safeDestination);
       router.refresh();
