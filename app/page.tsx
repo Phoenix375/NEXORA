@@ -6,11 +6,66 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
+  const { data: auth, error: authError } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
 
-  if (error || !data?.claims?.sub) {
-    redirect("/sign-in");
-  }
+  if (authError || typeof userId !== "string") redirect("/sign-in");
 
-  return <DashboardClient />;
+  const [profileResult, coursesResult, deadlinesResult, activityResult, materialsResult] = await Promise.all([
+    supabase.from("profiles").select("display_name, username").eq("id", userId).maybeSingle(),
+    supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(3),
+    supabase.from("study_tasks").select("id, title, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
+    supabase.from("assessment_attempts").select("id, title, assessment_type, status, started_at").eq("user_id", userId).order("started_at", { ascending: false }).limit(5),
+    supabase.from("study_materials").select("id, title, course_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
+  ]);
+
+  const profile = {
+    displayName: profileResult.data?.display_name ?? "",
+    username: profileResult.data?.username ?? "",
+  };
+  const courses = (coursesResult.data ?? []).map((course) => ({
+    id: course.id,
+    code: course.code,
+    title: course.title,
+    instructor: course.instructor,
+    semester: course.semester,
+  }));
+  const deadlines = (deadlinesResult.data ?? []).map((task) => {
+    const courseRelation = task.courses;
+    const course = Array.isArray(courseRelation) ? courseRelation[0] : courseRelation;
+    return {
+      id: task.id,
+      title: task.title,
+      dueAt: task.due_at ?? "",
+      category: task.category,
+      courseTitle: course?.title ?? course?.code ?? null,
+    };
+  });
+  const activity = (activityResult.data ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+    assessmentType: item.assessment_type,
+    status: item.status,
+    startedAt: item.started_at,
+  }));
+  const materials = (materialsResult.data ?? []).map((item) => ({
+    id: item.id,
+    title: item.title,
+  }));
+
+  return (
+    <DashboardClient
+      profile={profile}
+      courses={courses}
+      deadlines={deadlines}
+      activity={activity}
+      materials={materials}
+      loadErrors={{
+        courses: Boolean(coursesResult.error),
+        deadlines: Boolean(deadlinesResult.error),
+        activity: Boolean(activityResult.error),
+        materials: Boolean(materialsResult.error),
+      }}
+    />
+  );
 }
