@@ -14,7 +14,7 @@ export default async function DashboardPage() {
   const [profileResult, coursesResult, deadlinesResult, activityResult, materialsResult, topicsResult] = await Promise.all([
     supabase.from("profiles").select("display_name, username").eq("id", userId).maybeSingle(),
     supabase.from("courses").select("id, code, title, instructor, semester").eq("user_id", userId).eq("archived", false).order("updated_at", { ascending: false }).limit(12),
-    supabase.from("study_tasks").select("id, title, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
+    supabase.from("study_tasks").select("id, title, notes, due_at, category, courses(title, code)").eq("user_id", userId).is("completed_at", null).not("due_at", "is", null).gte("due_at", new Date().toISOString()).order("due_at", { ascending: true }).limit(12),
     supabase.from("assessment_attempts").select("id, title, assessment_type, status, started_at").eq("user_id", userId).order("started_at", { ascending: false }).limit(5),
     supabase.from("study_materials").select("id, title, course_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
     supabase.from("course_topics").select("id, name, course_id").eq("user_id", userId).order("position", { ascending: true }).limit(30),
@@ -37,6 +37,7 @@ export default async function DashboardPage() {
     return {
       id: task.id,
       title: task.title,
+      notes: task.notes ?? "",
       dueAt: task.due_at ?? "",
       category: task.category,
       courseTitle: course?.title ?? course?.code ?? null,
