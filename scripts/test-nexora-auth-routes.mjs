@@ -152,7 +152,7 @@ try {
   signupUserId = signupProfile.id;
   const { data: signupAuth, error: signupAuthError } = await admin.auth.admin.getUserById(signupUserId);
   if (signupAuthError) throw signupAuthError;
-  assert.equal(signupAuth.user.email_confirmed_at, undefined, "New registration must remain unverified until the email link is used");
+  assert.ok(!signupAuth.user.email_confirmed_at, "New registration must remain unverified until the email link is used");
   const unverifiedLogin = await request("/api/auth/sign-in", "POST", { username: signupUsername, password: signupPassword });
   assert.equal(unverifiedLogin.status, 401, "Unverified recovery email must block sign-in");
 
