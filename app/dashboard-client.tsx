@@ -48,21 +48,32 @@ type DashboardProps = {
   deadlines: { id: string; title: string; dueAt: string; category: string; courseTitle: string | null }[];
   activity: { id: string; title: string; assessmentType: string; status: string; startedAt: string }[];
   materials: { id: string; title: string }[];
-  loadErrors: { courses: boolean; deadlines: boolean; activity: boolean; materials: boolean };
+  topics: { id: string; name: string }[];
+  loadErrors: { courses: boolean; deadlines: boolean; activity: boolean; materials: boolean; topics: boolean };
 };
 
-export default function DashboardPage({ profile, courses, deadlines, activity, materials, loadErrors }: DashboardProps) {
+export default function DashboardPage({ profile, courses, deadlines, activity, materials, topics, loadErrors }: DashboardProps) {
+  type ThemeMode = "light" | "dark" | "auto";
+  const [themeMode, setThemeMode] = useState<ThemeMode>("auto");
+  const [themeReady, setThemeReady] = useState(false);
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("nexora-theme");
-    if (savedTheme === "dark") setDark(true);
-    if (savedTheme === "light") setDark(false);
+    if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "auto") setThemeMode(savedTheme);
+    setThemeReady(true);
   }, []);
-  const toggleTheme = () => setDark(current => {
-    const next = !current;
-    window.localStorage.setItem("nexora-theme", next ? "dark" : "light");
-    return next;
-  });
+  useEffect(() => {
+    if (!themeReady) return;
+    window.localStorage.setItem("nexora-theme", themeMode);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => setDark(themeMode === "dark" || (themeMode === "auto" && media.matches));
+    applyTheme();
+    if (themeMode === "auto") {
+      media.addEventListener("change", applyTheme);
+      return () => media.removeEventListener("change", applyTheme);
+    }
+  }, [themeMode, themeReady]);
+  const toggleTheme = () => setThemeMode(current => current === "light" ? "dark" : current === "dark" ? "auto" : "light");
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -73,6 +84,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
   const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " will open in its own approved milestone."); };
   const matchingCourses = courses.filter(course => (course.title + " " + course.code).toLowerCase().includes(search.trim().toLowerCase()));
   const matchingMaterials = materials.filter(material => material.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const matchingTopics = topics.filter(topic => topic.name.toLowerCase().includes(search.trim().toLowerCase()));
   const signOut = async () => {
     try {
       const response = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", cache: "no-store" });
@@ -101,7 +113,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
         <header className="topbar">
           <label className="searchbox"><Icon name="search" size={17}/><input aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
           <div className="top-actions">
-            <button className="theme-switch" aria-label="Toggle theme" aria-pressed={dark} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{dark ? "Dark" : "Light"}</span></button>
+            <button className="theme-switch" aria-label={`Change theme, current ${themeMode}`} aria-pressed={themeMode === "dark"} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{themeMode === "auto" ? "Auto" : themeMode === "dark" ? "Dark" : "Light"}</span></button>
             <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
             <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
             <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>{initials}</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>{displayName}</strong><span>{profile.username ? "@" + profile.username : "Your NEXORA account"}</span><button onClick={signOut}>Switch account</button><button onClick={signOut}>Sign out</button></div>}</div>
@@ -112,10 +124,11 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
           <div className="welcome-row"><div><h1>{greeting}, {displayName}.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
           {search.trim() && <section className="search-feedback" aria-live="polite">
             <strong>Search results</strong>
-            {loadErrors.courses || loadErrors.materials ? <p>Some results could not be loaded. Try refreshing the page.</p> : <>
+            {loadErrors.courses || loadErrors.materials || loadErrors.topics ? <p>Some results could not be loaded. Try refreshing the page.</p> : <>
               {matchingCourses.map(course => <p key={course.id}><b>{course.code}</b> · {course.title}</p>)}
               {matchingMaterials.map(material => <p key={material.id}>Material · {material.title}</p>)}
-              {!matchingCourses.length && !matchingMaterials.length && <p>No matching courses or materials were found.</p>}
+              {matchingTopics.map(topic => <p key={topic.id}>Topic · {topic.name}</p>)}
+              {!matchingCourses.length && !matchingMaterials.length && !matchingTopics.length && <p>No matching courses or materials were found.</p>}
             </>}
           </section>}
 
@@ -133,7 +146,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                {loadErrors.courses ? <div className="empty-state compact"><strong>Courses couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : courses.length ? <div className="dashboard-course-list">{courses.slice(0,3).map(course => <article className="dashboard-course-row" key={course.id}><div className="course-monogram">{course.code.slice(0,2).toUpperCase()}</div><div className="dashboard-course-copy"><strong>{course.title}</strong><span>{course.code}{course.instructor ? " · " + course.instructor : ""}</span></div><Icon name="chevron" size={16}/></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you create or join a course, it will appear here.</p></div>}
+                {loadErrors.courses ? <div className="empty-state compact"><strong>Courses couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : courses.length ? <div className="dashboard-course-list">{courses.map(course => <article className="dashboard-course-row" key={course.id}><div className="course-monogram">{course.code.slice(0,2).toUpperCase()}</div><div className="dashboard-course-copy"><strong>{course.title}</strong><span>{course.code}{course.instructor ? " · " + course.instructor : ""}</span></div><Icon name="chevron" size={16}/></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you create or join a course, it will appear here.</p></div>}
               </section>
 
               <section className="panel activity-panel">
