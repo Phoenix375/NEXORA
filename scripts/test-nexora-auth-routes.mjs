@@ -66,6 +66,24 @@ try {
   userId = created.data.user.id;
   const updated = await admin.from("profiles").update({ username, display_name: displayName }).eq("id", userId);
   if (updated.error) throw updated.error;
+  const course = await admin.from("courses").insert({
+    user_id: userId,
+    code: "TEST-COURSE",
+    title: "NEXORA Live Test Course",
+    instructor: "Test Instructor",
+    semester: "Test Semester",
+  }).select("id").single();
+  if (course.error) throw course.error;
+  courseId = course.data.id;
+  const task = await admin.from("study_tasks").insert({
+    user_id: userId,
+    course_id: courseId,
+    title: "NEXORA Live Test Deadline",
+    notes: "Bring the course notes and review the worked examples.",
+    due_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  }).select("id").single();
+  if (task.error) throw task.error;
+  taskId = task.data.id;
 
   server = spawn(process.execPath, [nextBin, "dev", "-p", String(port)], {
     cwd: root,
