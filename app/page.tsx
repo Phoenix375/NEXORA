@@ -4,6 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
+type DashboardData = {
+  profile: { username: string | null; display_name: string; theme?: "light" | "dark" | "system"; sound_effects_enabled?: boolean } | null;
+  courses: Array<{ id: string; title: string; code: string; color: string }>;
+  deadlines: Array<{ id: string; title: string; category: string; due_at: string; course_title: string }>;
+  activity: Array<{ id: string; title: string; status: string; started_at: string; course_title: string }>;
+};
+type DashboardSearch = {
+  courses: Array<{ id: string; title: string; code: string }>;
+  materials: Array<{ id: string; title: string; description: string }>;
+  error?: boolean;
+};
+
 type IconName = "home" | "book" | "materials" | "objective" | "theory" | "reports" | "solutions" | "music" | "settings" | "help" | "search" | "sun" | "moon" | "cloud" | "chevron" | "arrow" | "close" | "calendar" | "clock" | "send" | "play" | "menu" | "activity" | "sparkle" | "user";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -45,9 +57,9 @@ const navGroups: { label?: string; items: { label: string; icon: IconName; activ
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [dashboardData, setDashboardData] = useState<any>(null);
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
-  const [searchResults, setSearchResults] = useState<any>(null);
+  const [searchResults, setSearchResults] = useState<DashboardSearch | null>(null);
   const [search, setSearch] = useState("");
   const [dark, setDark] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
@@ -122,7 +134,7 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <div className="dashboard">{searchResults && <div className="search-results" role="status">{searchResults.error ? <p>Search is temporarily unavailable.</p> : <><h3>COURSES</h3>{searchResults.courses?.length ? searchResults.courses.map((item:any)=><button key={item.id} onClick={()=>setNotice("Course results are available. Course workspace navigation belongs to the next approved module.")}><strong>{item.title}</strong><small>{item.code || "Course"}</small></button>) : <p>No matching courses.</p>}<h3>STUDY MATERIALS</h3>{searchResults.materials?.length ? searchResults.materials.map((item:any)=><button key={item.id} onClick={()=>setNotice("Material results are available. The Materials workspace will be part of its approved module.")}><strong>{item.title}</strong><small>{item.description || "Study material"}</small></button>) : <p>No matching materials.</p>}</>}</div>}
+        <div className="dashboard">{searchResults && <div className="search-results" role="status">{searchResults.error ? <p>Search is temporarily unavailable.</p> : <><h3>COURSES</h3>{searchResults.courses?.length ? searchResults.courses.map((item: DashboardSearch["courses"][number])=><button key={item.id} onClick={()=>setNotice("Course results are available. Course workspace navigation belongs to the next approved module.")}><strong>{item.title}</strong><small>{item.code || "Course"}</small></button>) : <p>No matching courses.</p>}<h3>STUDY MATERIALS</h3>{searchResults.materials?.length ? searchResults.materials.map((item: DashboardSearch["materials"][number])=><button key={item.id} onClick={()=>setNotice("Material results are available. The Materials workspace will be part of its approved module.")}><strong>{item.title}</strong><small>{item.description || "Study material"}</small></button>) : <p>No matching materials.</p>}</>}</div>}
           <div className="welcome-row"><div><h1>{greeting}, {dashboardData?.profile?.display_name || dashboardData?.profile?.username || "student"}.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
 
 
@@ -140,19 +152,19 @@ export default function DashboardPage() {
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                {dataLoading ? <div className="empty-state compact"><strong>Loading your courses…</strong></div> : dashboardData?.courses?.length ? <div className="dashboard-data-list">{dashboardData.courses.map((course: any) => <div className="dashboard-data-row" key={course.id}><span className="course-dot" data-tone={course.color}/><div><strong>{course.title}</strong><small>{course.code || "Course"}</small></div></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you&rsquo;ll find its materials and learning activities here.</p></div>}
+                {dataLoading ? <div className="empty-state compact"><strong>Loading your courses…</strong></div> : dashboardData?.courses?.length ? <div className="dashboard-data-list">{dashboardData.courses.map((course: DashboardData["courses"][number]) => <div className="dashboard-data-row" key={course.id}><span className="course-dot" data-tone={course.color}/><div><strong>{course.title}</strong><small>{course.code || "Course"}</small></div></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you&rsquo;ll find its materials and learning activities here.</p></div>}
               </section>
 
               <section className="panel activity-panel">
                 <div className="panel-head"><h2>Recent Activity</h2><span className="muted-action">Latest updates</span></div>
-                {dataLoading ? <div className="empty-state compact"><strong>Loading recent activity…</strong></div> : dashboardData?.activity?.length ? <div className="dashboard-data-list">{dashboardData.activity.map((item: any) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="activity" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.status.replace("_"," ")}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric"}).format(new Date(item.started_at))}</time></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your course and study activity will appear here as you use NEXORA.</p></div>}
+                {dataLoading ? <div className="empty-state compact"><strong>Loading recent activity…</strong></div> : dashboardData?.activity?.length ? <div className="dashboard-data-list">{dashboardData.activity.map((item: DashboardSearch["courses"][number]) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="activity" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.status.replace("_"," ")}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric"}).format(new Date(item.started_at))}</time></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your course and study activity will appear here as you use NEXORA.</p></div>}
               </section>
             </div>
 
             <div className="side-column">
               <section className="panel deadlines-panel">
                 <div className="panel-head"><h2>Upcoming Deadlines</h2><button className="text-link" onClick={() => setDeadlineOpen(true)}>View all <Icon name="arrow" size={14}/></button></div>
-                {dataLoading ? <div className="empty-state compact"><strong>Loading deadlines…</strong></div> : dashboardData?.deadlines?.length ? <div className="dashboard-data-list deadline-list">{dashboardData.deadlines.map((item: any) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="calendar" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.category}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric"}).format(new Date(item.due_at))}</time></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>}
+                {dataLoading ? <div className="empty-state compact"><strong>Loading deadlines…</strong></div> : dashboardData?.deadlines?.length ? <div className="dashboard-data-list deadline-list">{dashboardData.deadlines.map((item: DashboardData["activity"][number]) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="calendar" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.category}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric"}).format(new Date(item.due_at))}</time></div>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>}
               </section>
 
               <section className="panel tutor-panel">
@@ -168,7 +180,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{dashboardData?.deadlines?.length ? <div className="dashboard-data-list drawer-deadlines">{dashboardData.deadlines.map((item: any) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="calendar" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.category}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric",year:"numeric"}).format(new Date(item.due_at))}</time></div>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you have scheduled tasks or assessments, you&rsquo;ll be able to review their details here.</p></div>}</aside></div>}
+      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{dashboardData?.deadlines?.length ? <div className="dashboard-data-list drawer-deadlines">{dashboardData.deadlines.map((item: DashboardData["deadlines"][number]) => <div className="dashboard-data-row" key={item.id}><span className="activity-mark"><Icon name="calendar" size={16}/></span><div><strong>{item.title}</strong><small>{item.course_title} · {item.category}</small></div><time>{new Intl.DateTimeFormat("en",{month:"short",day:"numeric",year:"numeric"}).format(new Date(item.due_at))}</time></div>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you have scheduled tasks or assessments, you&rsquo;ll be able to review their details here.</p></div>}</aside></div>}
 
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={15}/></button></div>}
     </main>
