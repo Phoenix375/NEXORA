@@ -178,7 +178,7 @@ export default function DashboardPage({ profile, musicEnabled, courses, deadline
                 <p className="audio-note">These preferences are saved to your account. Music playback and interface sounds will activate when their audio services are connected.</p>
               </div>}
             </div>
-            <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
+            <button className="icon-button" aria-label="Notifications" onClick={() => setNotice("Notifications are not connected yet.")}><Icon name="cloud"/></button>
             <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>{initials}</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>{displayName}</strong><span>{profile.username ? "@" + profile.username : "Your NEXORA account"}</span><button onClick={signOut}>Switch account</button><button onClick={signOut}>Sign out</button></div>}</div>
           </div>
         </header>
@@ -203,7 +203,7 @@ export default function DashboardPage({ profile, musicEnabled, courses, deadline
                   <span className="hero-eyebrow">YOUR LEARNING SPACE</span>
                   <h2>Your learning journey</h2>
                   <p>Courses, resources and next steps — all in one place.</p>
-                  <span className="hero-link">Explore my courses <Icon name="arrow" size={14}/></span>
+                  <button type="button" className="hero-link" onClick={() => navClick("My Courses")}>Explore my courses <Icon name="arrow" size={14}/></button>
                 </div>
               </section>
 
@@ -214,14 +214,14 @@ export default function DashboardPage({ profile, musicEnabled, courses, deadline
 
               <section className="panel activity-panel">
                 <div className="panel-head"><h2>Recent Activity</h2><span className="muted-action">Latest updates</span></div>
-                {loadErrors.activity ? <div className="empty-state compact"><strong>Activity couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : activity.length ? <div className="dashboard-activity-list">{activity.slice(0,5).map(item => <article className="dashboard-activity-row" key={item.id}><span className="activity-dot"><Icon name="activity" size={15}/></span><div><strong>{item.title}</strong><span>{item.assessmentType} assessment · {item.status.replace("_"," ")}</span></div><time>{formatDate(item.startedAt)}</time></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your assessment activity will appear here as you use NEXORA.</p></div>}
+                {loadErrors.activity ? <div className="empty-state compact"><strong>Activity couldn&apos;t load</strong><p>Please refresh to try again.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button></div> : activity.length ? <div className="dashboard-activity-list">{activity.slice(0,5).map(item => <article className="dashboard-activity-row" key={item.id}><span className="activity-dot"><Icon name="activity" size={15}/></span><div><strong>{item.title}</strong><span>{item.assessmentType} assessment · {item.status.replace("_"," ")}</span></div><time>{formatDate(item.startedAt)}</time></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your assessment activity will appear here as you use NEXORA.</p></div>}
               </section>
             </div>
 
             <div className="side-column">
               <section className="panel deadlines-panel">
                 <div className="panel-head"><h2>Upcoming Deadlines</h2><button className="text-link" onClick={() => setDeadlineOpen(true)}>View all <Icon name="arrow" size={14}/></button></div>
-                {loadErrors.deadlines ? <div className="empty-state compact"><strong>Deadlines couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : deadlines.length ? <div className="dashboard-deadline-list">{deadlines.map(item => <article className="dashboard-deadline-row" key={item.id}><span className="deadline-date">{new Intl.DateTimeFormat("en",{day:"numeric",month:"short"}).format(new Date(item.dueAt))}</span><div><strong>{item.title}</strong><span>{item.courseTitle ?? item.category}</span></div></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>}
+                {loadErrors.deadlines ? <div className="empty-state compact"><strong>Deadlines couldn&apos;t load</strong><p>Please refresh to try again.</p><button className="retry-link" onClick={() => window.location.reload()}>Try again</button></div> : deadlines.length ? <div className="dashboard-deadline-list">{deadlines.map(item => <article className="dashboard-deadline-row" key={item.id}><span className="deadline-date">{new Intl.DateTimeFormat("en",{day:"numeric",month:"short"}).format(new Date(item.dueAt))}</span><div><strong>{item.title}</strong><span>{item.courseTitle ?? item.category}</span></div></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>}
               </section>
 
               <section className="panel tutor-panel">
@@ -237,7 +237,7 @@ export default function DashboardPage({ profile, musicEnabled, courses, deadline
         </div>
       </section>
 
-      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{deadlines.length ? <div className="drawer-deadline-list">{deadlines.map(item => <article className="drawer-task-row" key={item.id}><div className="drawer-task-copy"><strong>{item.title}</strong><span>{item.courseTitle ?? item.category} · Due {formatDate(item.dueAt)}</span>{item.notes && <p>{item.notes}</p>}</div><button className="complete-task-button" disabled={Boolean(completingTaskId)} onClick={() => completeTask(item.id)}>{completingTaskId === item.id ? "Saving…" : "Mark complete"}</button></article>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you add due dates to your study tasks, they will appear here.</p></div>}</aside></div>}
+      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{deadlines.length ? <div className="drawer-deadline-list">{deadlines.map(item => <article className="drawer-task-row" key={item.id}><div className="drawer-task-copy"><span className="task-status">Upcoming</span><strong>{item.title}</strong><span>{item.courseTitle ?? item.category} · Due {formatDate(item.dueAt)}</span>{item.notes && <p>{item.notes}</p>}</div><button className="complete-task-button" disabled={Boolean(completingTaskId)} onClick={() => completeTask(item.id)}>{completingTaskId === item.id ? "Saving…" : "Mark complete"}</button></article>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you add due dates to your study tasks, they will appear here.</p></div>}</aside></div>}
 
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={15}/></button></div>}
     </main>
