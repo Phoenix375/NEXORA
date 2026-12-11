@@ -15,13 +15,13 @@
 - Account switching always signs out the current account before authenticating another account; accounts are never implicitly merged.
 - The private recovery email must never appear in public profile output, browser username lookup responses, analytics, or logs.
 
-## 2. Authentication architecture under evaluation
+## 2. Selected authentication architecture
 
 Supabase password authentication natively accepts an email address or phone number, not a username. NEXORA therefore requires a trusted server-side username-resolution boundary.
 
-The selected application architecture is Next.js App Router with Supabase SSR cookie-based sessions (PKCE flow). The exact identity bridge is still subject to a short compatibility spike. Do not assume that an Edge Function can safely establish Next.js SSR cookies directly.
+The selected application architecture is Next.js App Router with Supabase SSR cookie-based sessions (PKCE flow). The identity bridge was validated in a disposable local Supabase environment and implemented through a same-origin Next.js Route Handler. Do not assume that an Edge Function can safely establish Next.js SSR cookies directly.
 
-Candidate flow to validate:
+Implemented flow:
 
 1. Browser submits username and password over HTTPS to a trusted NEXORA endpoint.
 2. Endpoint validates request size and input shape, normalizes the username, and applies abuse controls.
@@ -63,7 +63,7 @@ Prefer a same-origin Next.js Route Handler as the browser-facing login boundary,
 - It uses Supabase's documented SSR cookie storage model rather than inventing a token format.
 - It avoids the additional browser session-establishment step required by a direct browser-to-Edge-Function design.
 
-### Still unproven — mandatory before implementation
+### Historical pre-implementation checklist — completed 11 December 2026
 
 - The exact least-privilege boundary for the server-only lookup. The existing `public.profiles` table already contains `id` and `username`, has RLS enabled, and has only authenticated own-row SELECT access. The project grants `service_role` table access, so a server-only client could resolve a normalized username to a user ID without creating a duplicate username mapping table. It must never be instantiated in browser code or exposed through a `NEXT_PUBLIC_` variable.
 - The Auth email can then be retrieved by user ID using the documented server-only `auth.admin.getUserById()` API. This requires the privileged service credential to remain strictly server-side; never return the email or the lookup result to the browser. If the team is unwilling to accept this server-only privileged boundary, design a narrower trusted lookup service before implementation.
@@ -188,3 +188,44 @@ The workflow installs pinned Next.js 15.5.29, React 19.3.1, React DOM 19.3.1, `@
 ## 9. Implementation gate
 
 Continue with the Dashboard authentication foundation on the dedicated feature branch only. Do not apply production schema changes, create real users, configure live secrets, deploy production, merge to `main`, or begin My Courses without the relevant approval and verification.
+
+
+## Current implementation and verification — 11 December 2026
+
+This section supersedes earlier references above to an unimplemented identity bridge or pending local compatibility spike.
+
+### Implemented authentication
+
+- Username/password sign-in through `POST /api/auth/sign-in`. Usernames are normalized and resolved to a private Auth email only on the server.
+- Registration through `POST /api/auth/sign-up`, with a mandatory private recovery email and email confirmation before sign-in is permitted.
+- Email confirmation callback through `/auth/callback`.
+- Username-based recovery through `POST /api/auth/recover`; known and unknown usernames receive the same response.
+- Password reset through `/reset-password` and `POST /api/auth/reset-password`.
+- Sign-out and account switching through an explicit sign-out action before another account is used.
+- HttpOnly, SameSite session cookies, Secure in production, request-scoped Supabase SSR clients, middleware session refresh, and protected server-rendered Dashboard routes.
+- Server-only service-role access for private username-to-email resolution. The private email is never returned to browser responses or analytics.
+- Durable per-normalized-username and per-IP throttling. Only HMAC-derived identity/IP keys are stored in the private schema; the rate-limit function is callable by the service role only.
+- Username constraints are enforced by the database: lowercase ASCII, 3–32 characters, `[a-z0-9_]`, uniqueness, and immutability after first assignment.
+
+### Verification
+
+GitHub Actions run [`48781627908`](https://github.com/Phoenix375/NEXORA/actions/runs/48781627908) completed successfully. It verified:
+
+- Dependency audit, lint, TypeScript, and production build.
+- Full local migration replay on a disposable Supabase stack.
+- Username format, uniqueness, and immutability.
+- Per-username and per-IP throttling.
+- Supabase SSR cookie sign-in, refresh, and logout.
+- Next.js App Router cookie lifecycle.
+- Real username sign-in, protected Dashboard access, sign-out, and generic credential errors.
+- Registration remains blocked from sign-in until its email is verified.
+- Actual local email confirmation callback and recovery-email/password-reset round trips through Mailpit.
+- Recovery responses do not disclose whether a username exists.
+- Dashboard data access, owner-scoped task completion, and persisted audio preferences.
+
+### Explicitly deferred
+
+- MFA is deferred to a later security milestone.
+- Account deletion, retention, anonymisation, and username-release policy remain undecided and are not implemented.
+- No hosted Supabase migration, production credential, production deployment, or merge to `main` was performed.
+- My Courses is not part of this branch's implementation scope; it is the next product module after this Dashboard/auth milestone.
