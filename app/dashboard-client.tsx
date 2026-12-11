@@ -42,7 +42,16 @@ const navGroups: { label?: string; items: { label: string; icon: IconName; activ
   { items: [{ label: "Settings", icon: "settings" }, { label: "Help & Support", icon: "help" }] },
 ];
 
-export default function DashboardPage() {
+type DashboardProps = {
+  profile: { displayName: string; username: string };
+  courses: { id: string; code: string; title: string; instructor: string | null; semester: string | null }[];
+  deadlines: { id: string; title: string; dueAt: string; category: string; courseTitle: string | null }[];
+  activity: { id: string; title: string; assessmentType: string; status: string; startedAt: string }[];
+  materials: { id: string; title: string }[];
+  loadErrors: { courses: boolean; deadlines: boolean; activity: boolean; materials: boolean };
+};
+
+export default function DashboardPage({ profile, courses, deadlines, activity, materials, loadErrors }: DashboardProps) {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("nexora-theme");
@@ -61,7 +70,21 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState("");
   const today = useMemo(() => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   const greeting = useMemo(() => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }, []);
-  const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " is outside the approved Dashboard implementation scope and will be built in its own milestone."); };
+  const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " will open in its own approved milestone."); };
+  const matchingCourses = courses.filter(course => (course.title + " " + course.code).toLowerCase().includes(search.trim().toLowerCase()));
+  const matchingMaterials = materials.filter(material => material.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const signOut = async () => {
+    try {
+      const response = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", cache: "no-store" });
+      if (response.ok) window.location.assign("/sign-in");
+      else setNotice("We couldn't sign you out. Please try again.");
+    } catch {
+      setNotice("We couldn't sign you out. Please try again.");
+    }
+  };
+  const displayName = profile.displayName || profile.username || "student";
+  const initials = displayName.slice(0, 1).toUpperCase();
+  const formatDate = (value: string) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(value));
 
   return (
     <main className={dark ? "app dark" : "app"}>
@@ -81,13 +104,20 @@ export default function DashboardPage() {
             <button className="theme-switch" aria-label="Toggle theme" aria-pressed={dark} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{dark ? "Dark" : "Light"}</span></button>
             <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
             <button className="icon-button" aria-label="Notifications"><Icon name="cloud"/></button>
-            <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>S</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>Student profile</strong><span>Account details will appear after sign-in is connected.</span><button onClick={() => setNotice("Account settings are part of the authenticated account milestone.")}>Account settings</button><button onClick={() => setNotice("Sign-in and account switching will be enabled with Supabase Auth.")}>Switch account</button></div>}</div>
+            <div className="profile-wrap"><button className="avatar" aria-label="Open profile menu" onClick={() => setProfileOpen(v => !v)}>{initials}</button><button className="profile-chevron" onClick={() => setProfileOpen(v => !v)} aria-label="Toggle profile menu"><Icon name="chevron" size={14}/></button>{profileOpen && <div className="profile-menu"><strong>{displayName}</strong><span>{profile.username ? "@" + profile.username : "Your NEXORA account"}</span><button onClick={signOut}>Switch account</button><button onClick={signOut}>Sign out</button></div>}</div>
           </div>
         </header>
 
         <div className="dashboard">
-          <div className="welcome-row"><div><h1>{greeting}, student.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
-          {search.trim() && <div className="search-feedback">Search is ready. Course and material results will appear when your account data is connected.</div>}
+          <div className="welcome-row"><div><h1>{greeting}, {displayName}.</h1><p>Your learning space, organised around your courses.</p></div><span className="today"><Icon name="clock" size={14}/>{today}</span></div>
+          {search.trim() && <section className="search-feedback" aria-live="polite">
+            <strong>Search results</strong>
+            {loadErrors.courses || loadErrors.materials ? <p>Some results could not be loaded. Try refreshing the page.</p> : <>
+              {matchingCourses.map(course => <p key={course.id}><b>{course.code}</b> · {course.title}</p>)}
+              {matchingMaterials.map(material => <p key={material.id}>Material · {material.title}</p>)}
+              {!matchingCourses.length && !matchingMaterials.length && <p>No matching courses or materials were found.</p>}
+            </>}
+          </section>}
 
           <div className="dashboard-grid">
             <div className="main-column">
@@ -103,19 +133,19 @@ export default function DashboardPage() {
 
               <section className="panel courses-panel">
                 <div className="panel-head"><h2>Your Courses</h2><button className="text-link" onClick={() => navClick("My Courses")}>View all courses <Icon name="arrow" size={14}/></button></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you&apos;re enrolled in a course, you&rsquo;ll find its materials and learning activities here.</p></div>
+                {loadErrors.courses ? <div className="empty-state compact"><strong>Courses couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : courses.length ? <div className="dashboard-course-list">{courses.slice(0,3).map(course => <article className="dashboard-course-row" key={course.id}><div className="course-monogram">{course.code.slice(0,2).toUpperCase()}</div><div className="dashboard-course-copy"><strong>{course.title}</strong><span>{course.code}{course.instructor ? " · " + course.instructor : ""}</span></div><Icon name="chevron" size={16}/></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book" size={21}/></span><strong>Your courses will appear here</strong><p>Once you create or join a course, it will appear here.</p></div>}
               </section>
 
               <section className="panel activity-panel">
                 <div className="panel-head"><h2>Recent Activity</h2><span className="muted-action">Latest updates</span></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your course and study activity will appear here as you use NEXORA.</p></div>
+                {loadErrors.activity ? <div className="empty-state compact"><strong>Activity couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : activity.length ? <div className="dashboard-activity-list">{activity.slice(0,5).map(item => <article className="dashboard-activity-row" key={item.id}><span className="activity-dot"><Icon name="activity" size={15}/></span><div><strong>{item.title}</strong><span>{item.assessmentType} assessment · {item.status.replace("_"," ")}</span></div><time>{formatDate(item.startedAt)}</time></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="activity" size={21}/></span><strong>No recent activity yet</strong><p>Your assessment activity will appear here as you use NEXORA.</p></div>}
               </section>
             </div>
 
             <div className="side-column">
               <section className="panel deadlines-panel">
                 <div className="panel-head"><h2>Upcoming Deadlines</h2><button className="text-link" onClick={() => setDeadlineOpen(true)}>View all <Icon name="arrow" size={14}/></button></div>
-                <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>
+                {loadErrors.deadlines ? <div className="empty-state compact"><strong>Deadlines couldn&apos;t load</strong><p>Please refresh to try again.</p></div> : deadlines.length ? <div className="dashboard-deadline-list">{deadlines.slice(0,3).map(item => <article className="dashboard-deadline-row" key={item.id}><span className="deadline-date">{new Intl.DateTimeFormat("en",{day:"numeric",month:"short"}).format(new Date(item.dueAt))}</span><div><strong>{item.title}</strong><span>{item.courseTitle ?? item.category}</span></div></article>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="calendar" size={21}/></span><strong>You&apos;re all caught up</strong><p>Upcoming tasks and assessments will show here.</p></div>}
               </section>
 
               <section className="panel tutor-panel">
@@ -131,7 +161,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div><div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you have scheduled tasks or assessments, you&rsquo;ll be able to review their details here.</p></div></aside></div>}
+      {deadlineOpen && <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) setDeadlineOpen(false); }}><aside className="deadline-drawer" role="dialog" aria-modal="true" aria-labelledby="deadline-title"><div className="drawer-head"><div><span className="drawer-kicker">DASHBOARD</span><h2 id="deadline-title">Upcoming Deadlines</h2></div><button className="icon-button" onClick={() => setDeadlineOpen(false)} aria-label="Close panel"><Icon name="close"/></button></div>{deadlines.length ? <div className="drawer-deadline-list">{deadlines.map(item => <article className="dashboard-deadline-row" key={item.id}><span className="deadline-date">{formatDate(item.dueAt)}</span><div><strong>{item.title}</strong><span>{item.courseTitle ?? item.category}</span></div></article>)}</div> : <div className="drawer-empty"><span className="empty-icon"><Icon name="calendar" size={22}/></span><strong>No upcoming deadlines</strong><p>When you add due dates to your study tasks, they will appear here.</p></div>}</aside></div>}
 
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><Icon name="close" size={15}/></button></div>}
     </main>
