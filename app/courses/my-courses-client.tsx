@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Course = {
   id: string; code: string; title: string; description: string; instructor: string | null;
@@ -14,6 +14,19 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
 }) {
   const [courses, setCourses] = useState(initialCourses);
   const [query, setQuery] = useState("");
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "auto">("auto");
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const saved = window.localStorage.getItem("nexora-theme");
+    if (saved === "light" || saved === "dark" || saved === "auto") setThemeMode(saved);
+  }, []);
+  useEffect(() => {
+    window.localStorage.setItem("nexora-theme", themeMode);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => { const value = themeMode === "dark" || (themeMode === "auto" && media.matches); setDark(value); document.querySelector(".courses-page")?.classList.toggle("dark", value); };
+    apply();
+    if (themeMode === "auto") { media.addEventListener("change", apply); return () => media.removeEventListener("change", apply); }
+  }, [themeMode]);
   const [view, setView] = useState<"grid" | "list">("grid");
   const [scope, setScope] = useState<"active" | "archived">("active");
   const [modal, setModal] = useState<"create" | "join" | "invite" | null>(null);
@@ -90,7 +103,7 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
     <section className="courses-content">
       <div className="courses-welcome">
         <div><span className="courses-eyebrow">YOUR LEARNING SPACE</span><h1>My Courses</h1><p>Welcome back, {displayName}. Keep your learning organised.</p></div>
-        <div className="courses-actions"><button className="course-button secondary" onClick={() => { setModal("join"); setError(""); }}>Join a course</button><button className="course-button primary" onClick={() => { setModal("create"); setError(""); }}>＋ Create course</button></div>
+        <div className="courses-actions"><button className="course-theme-button" onClick={() => setThemeMode(value => value === "light" ? "dark" : value === "dark" ? "auto" : "light")} aria-label={"Change theme, current " + themeMode}>{dark ? "☾" : "☼"} <span>{themeMode === "auto" ? "Auto" : themeMode === "dark" ? "Dark" : "Light"}</span></button><button className="course-button secondary" onClick={() => { setModal("join"); setError(""); }}>Join a course</button><button className="course-button primary" onClick={() => { setModal("create"); setError(""); }}>＋ Create course</button></div>
       </div>
       <div className="courses-toolbar">
         <label className="courses-search"><span aria-hidden="true">⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by course, code, instructor..." aria-label="Search your courses"/></label>
