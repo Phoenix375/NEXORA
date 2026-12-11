@@ -14,6 +14,11 @@ on:
       - "middleware.ts"
       - "package.json"
       - "package-lock.json"
+      - "app/**"
+      - "lib/**"
+      - "middleware.ts"
+      - "package.json"
+      - "package-lock.json"
       - "scripts/test-local-ssr-auth.mjs"
       - "scripts/test-next-route-handler-auth.mjs"
       - "scripts/test-username-policy.mjs"
@@ -27,6 +32,11 @@ on:
       - main
     paths:
       - "supabase/**"
+      - "app/**"
+      - "lib/**"
+      - "middleware.ts"
+      - "package.json"
+      - "package-lock.json"
       - "scripts/test-local-ssr-auth.mjs"
       - "scripts/test-next-route-handler-auth.mjs"
       - "scripts/test-username-policy.mjs"
@@ -46,6 +56,14 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
+      - name: Synchronize pinned application dependencies and lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Typecheck and build the authenticated Dashboard application
+        run: |
+          npm run typecheck
+          npm run build
       - name: Synchronise the lockfile with pinned application dependencies
         run: npm install --package-lock-only --ignore-scripts
       - name: Install locked application dependencies
@@ -102,6 +120,16 @@ jobs:
           set +a
           node scripts/test-next-route-handler-auth.mjs
       - name: Commit CLI-generated migration to the feature branch after all tests pass
+      - name: Commit refreshed application lockfile
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          if [[ -z "$(git status --porcelain -- package-lock.json)" ]]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(deps): lock Supabase authentication packages"
+          git push origin "HEAD:$GITHUB_REF_NAME"
         if: github.event_name == 'push'
         shell: bash
         run: |
