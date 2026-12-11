@@ -12,7 +12,7 @@
 - Middleware redirects unauthenticated Dashboard visits to sign-in.
 - User-scoped Dashboard API for profile, courses, upcoming study tasks and assessment attempts. Queries use the user's access token so RLS remains in force.
 - Authenticated global search endpoint for the user's course and study-material titles/descriptions.
-- Username migration added to repository; not applied to connected Supabase.
+- Username migration applied to the connected Supabase project after confirming the existing public tables were empty; username is now required and the signup trigger persists normalized usernames.
 - Theme artwork and responsive UI retained.
 
 ## Verified database facts
