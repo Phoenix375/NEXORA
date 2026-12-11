@@ -1,0 +1,51 @@
+name: NEXORA lint diagnostics
+
+on:
+  push:
+    branches:
+      - feat/dashboard-auth-foundation
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "middleware.ts"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/lint-diagnostics.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Synchronise lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Install dependencies
+        run: npm ci
+      - name: Run ESLint and retain diagnostics
+        id: eslint
+        continue-on-error: true
+        shell: bash
+        run: |
+          npm run lint > eslint-diagnostics.txt 2>&1
+          status=$?
+          cat eslint-diagnostics.txt
+          exit $status
+      - name: Upload lint diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-eslint-diagnostics
+          path: eslint-diagnostics.txt
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Fail if lint reported errors
+        if: steps.eslint.outcome == 'failure'
+        run: exit 1
