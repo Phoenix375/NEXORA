@@ -116,6 +116,13 @@ jobs:
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-nexora-auth-routes.mjs
+      - name: Upload safe auth route diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-auth-route-diagnostics
+          path: ${{ runner.temp }}/nexora-auth-route-diagnostics.txt
+          if-no-files-found: ignore
       - name: Commit generated lockfile and migrations after verification
         if: github.event_name == 'push'
         shell: bash
