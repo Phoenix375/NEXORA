@@ -21,6 +21,12 @@ function failure(status = 401) {
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!origin || origin !== request.nextUrl.origin) {
+    if (process.env.NODE_ENV !== "production") {
+      return NextResponse.json({
+        error: "The username or password is incorrect.",
+        debug: { origin, expectedOrigin: request.nextUrl.origin, requestUrl: request.url, host: request.headers.get("host") },
+      }, { status: 403, headers: privateHeaders });
+    }
     return failure(403);
   }
 
