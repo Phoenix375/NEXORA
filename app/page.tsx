@@ -38,7 +38,7 @@ export default async function DashboardPage() {
     semester: course.semester,
   }));
   const deadlines = (deadlinesResult.data ?? []).map((task) => {
-    const courseRelation = task.course;
+    const courseRelation = task.courses;
     const course = Array.isArray(courseRelation) ? courseRelation[0] : courseRelation;
     return {
       id: task.id,
