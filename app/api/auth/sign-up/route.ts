@@ -27,8 +27,12 @@ export async function POST(request:NextRequest){
     adminConfig();
     if(await profileForUsername(username))return NextResponse.json({error:"That username is unavailable."},{status:409});
     const c=config();
+    // Supabase's built-in ConfirmationURL handles the one-time token and then
+    // redirects here with the session in the URL fragment. The browser completes
+    // the session exchange, so no PKCE verifier cookie or same-device assumption.
+    const redirectTo=`${appBaseUrl(request)}/auth/confirm/complete`;
     const signupUrl=new URL(`${c.url}/auth/v1/signup`);
-    signupUrl.searchParams.set("redirect_to",`${appBaseUrl(request)}/auth/confirm`);
+    signupUrl.searchParams.set("redirect_to",redirectTo);
     const response=await fetch(signupUrl,{
       method:"POST",
       headers:{apikey:c.publishable,"Content-Type":"application/json"},
@@ -40,7 +44,7 @@ export async function POST(request:NextRequest){
       const message=typeof error.msg==="string"?error.msg:typeof error.message==="string"?error.message:"";
       return NextResponse.json({error:message||"Registration failed. Check your details and try again."},{status:response.status===422?400:502});
     }
-    return NextResponse.json({message:"Check your email for the confirmation link. You can open it on any device."},{status:201});
+    return NextResponse.json({message:"Check your email for the confirmation link. Open the newest email to finish creating your account."},{status:201});
   }catch{
     return NextResponse.json({error:"Registration is temporarily unavailable. Please try again."},{status:503});
   }
