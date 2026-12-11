@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Tab = "Overview" | "Topics" | "Materials" | "Assessments" | "Activity";
 type Course = { id: string; code: string; title: string; description: string; instructor: string | null; institution: string | null; academicYear: string | null; semester: string | null; isOwner: boolean };
@@ -14,13 +14,17 @@ export default function CourseWorkspaceClient({ course, topics, materials, asses
   errors: { topics: boolean; materials: boolean; assessments: boolean };
 }) {
   const [tab, setTab] = useState<Tab>("Overview");
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "auto">("auto");
+  const [dark, setDark] = useState(false);
+  useEffect(() => { const saved = window.localStorage.getItem("nexora-theme"); if (saved === "light" || saved === "dark" || saved === "auto") setThemeMode(saved); }, []);
+  useEffect(() => { window.localStorage.setItem("nexora-theme", themeMode); const media = window.matchMedia("(prefers-color-scheme: dark)"); const apply = () => { const value = themeMode === "dark" || (themeMode === "auto" && media.matches); setDark(value); document.querySelector(".courses-page")?.classList.toggle("dark", value); }; apply(); if (themeMode === "auto") { media.addEventListener("change", apply); return () => media.removeEventListener("change", apply); } }, [themeMode]);
   const [materialSearch, setMaterialSearch] = useState("");
   const visibleMaterials = useMemo(() => materials.filter(item => (item.title + " " + item.description).toLowerCase().includes(materialSearch.trim().toLowerCase())), [materials, materialSearch]);
   const tabs: Tab[] = ["Overview", "Topics", "Materials", "Assessments", "Activity"];
   const date = (value: string) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 
   return <section className="workspace-content">
-    <div className="workspace-breadcrumb"><Link href="/courses">My Courses</Link><span>/</span><span>{course.code}</span></div>
+    <div className="workspace-breadcrumb"><Link href="/courses">My Courses</Link><span>/</span><span>{course.code}</span><button className="course-theme-button workspace-theme-button" onClick={() => setThemeMode(value => value === "light" ? "dark" : value === "dark" ? "auto" : "light")} aria-label={"Change theme, current " + themeMode}>{dark ? "☾" : "☼"} <span>{themeMode === "auto" ? "Auto" : themeMode === "dark" ? "Dark" : "Light"}</span></button></div>
     <div className="workspace-course-heading"><div><span className="courses-eyebrow">{course.code} · COURSE WORKSPACE</span><h1>{course.title}</h1><p>{course.description || "Your course workspace, organised in one place."}</p></div><span className={course.isOwner ? "workspace-role owner" : "workspace-role"}>{course.isOwner ? "Course owner" : "Enrolled student"}</span></div>
     <nav className="workspace-tabs" aria-label="Course sections">{tabs.map(item => <button key={item} className={tab === item ? "active" : ""} aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>{item}</button>)}</nav>
 
