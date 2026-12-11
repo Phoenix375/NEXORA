@@ -155,3 +155,23 @@
 @media(prefers-reduced-motion:reduce){.auth-form input,.auth-submit{transition:none}}
 
 .auth-hint{font-size:10px;color:#77799c;line-height:1.55;margin:-3px 0 5px}.auth-success{padding:12px 13px;border:1px solid #b9dfc7;background:#f0faf3;color:#23633b;border-radius:10px;font-size:12px;line-height:1.6}
+
+
+/* Live authenticated dashboard data */
+.dashboard-course-list,.dashboard-activity-list,.dashboard-deadline-list{display:flex;flex-direction:column;max-height:230px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.dashboard-course-row,.dashboard-activity-row,.dashboard-deadline-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);min-width:0}
+.dashboard-course-row:last-child,.dashboard-activity-row:last-child,.dashboard-deadline-row:last-child{border-bottom:0}
+.course-monogram{width:38px;height:38px;flex:none;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 12px Manrope,sans-serif}
+.dashboard-course-copy,.dashboard-activity-row>div,.dashboard-deadline-row>div{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.dashboard-course-copy strong,.dashboard-activity-row strong,.dashboard-deadline-row strong{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-course-copy span,.dashboard-activity-row span,.dashboard-deadline-row span{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-course-row>svg{color:var(--muted);flex:none}
+.activity-dot{width:30px;height:30px;flex:none;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.dashboard-activity-row time{font-size:9px;color:var(--muted);white-space:nowrap}
+.dashboard-deadline-row{gap:10px}
+.deadline-date{width:46px;min-width:46px;height:42px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:700}
+.drawer-deadline-list{display:flex;flex-direction:column;gap:2px;overflow-y:auto;padding:12px 0;scrollbar-width:thin}
+.search-feedback{display:flex;flex-direction:column;gap:5px}
+.search-feedback>strong{font-size:12px;color:var(--text)}
+.search-feedback p{margin:0;font-size:11px;color:var(--muted);line-height:1.5}
+@media(prefers-reduced-motion:reduce){.dashboard-course-row,.dashboard-activity-row,.dashboard-deadline-row{scroll-behavior:auto}}
