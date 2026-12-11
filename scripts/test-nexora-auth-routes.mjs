@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { setTimeout as delay } from "node:timers/promises";
 import net from "node:net";
 import path from "node:path";
+import { writeFile } from "node:fs/promises";
 
 const apiUrl = process.env.API_URL;
 const anonKey = process.env.ANON_KEY;
@@ -26,6 +27,8 @@ let signupUserId;
 let server;
 let port;
 const cookies = new Map();
+const diagnostics = [];
+const debug = (message) => { diagnostics.push(message); process.stdout.write(message + "\\n"); };
 
 async function freePort() {
   const listener = net.createServer();
@@ -114,27 +117,27 @@ try {
   assert.equal(JSON.stringify(loginBody).includes(email), false, "Private recovery email must not be returned");
 
   const dashboard = await request("/");
-  process.stdout.write(`DEBUG Dashboard status: ${dashboard.status}; location: ${dashboard.headers.get("location") ?? "none"}\\n`);
+  debug(`Dashboard status=${dashboard.status}; location=${dashboard.headers.get("location") ?? "none"}`);
   assert.equal(dashboard.status, 200, "Authenticated user should reach the Dashboard");
   const dashboardHtml = await dashboard.text();
   assert.ok(dashboardHtml.includes(displayName), "Dashboard should display the authenticated profile name");
 
   const alreadySignedIn = await request("/sign-in");
-  process.stdout.write(`DEBUG signed-in /sign-in status: ${alreadySignedIn.status}; location: ${alreadySignedIn.headers.get("location") ?? "none"}\\n`);
+  debug(`signed-in /sign-in status=${alreadySignedIn.status}; location=${alreadySignedIn.headers.get("location") ?? "none"}`);
   assert.equal(alreadySignedIn.status, 307, "Authenticated users should not remain on the sign-in page");
 
   const logout = await request("/api/auth/sign-out", "POST");
-  process.stdout.write(`DEBUG sign-out status: ${logout.status}; cookie names after sign-out: ${[...cookies.keys()].join(",")}\\n`);
+  debug(`sign-out status=${logout.status}; cookie names after sign-out=${[...cookies.keys()].join(",")}`);
   assert.equal(logout.status, 200);
   assert.equal((await logout.json()).ok, true);
   const protectedAfterLogout = await request("/");
-  process.stdout.write(`DEBUG Dashboard after logout: ${protectedAfterLogout.status}; location: ${protectedAfterLogout.headers.get("location") ?? "none"}\\n`);
+  debug(`Dashboard after logout=${protectedAfterLogout.status}; location=${protectedAfterLogout.headers.get("location") ?? "none"}`);
   assert.equal(protectedAfterLogout.status, 307, "Dashboard must redirect after logout");
   assert.match(protectedAfterLogout.headers.get("location") ?? "", /\/sign-in/);
 
   const wrongPassword = await request("/api/auth/sign-in", "POST", { username, password: "Wrong-password-123!" });
   const unknownUsername = await request("/api/auth/sign-in", "POST", { username: "unknown_user_9382", password: "Wrong-password-123!" });
-  process.stdout.write(`DEBUG invalid credential statuses: ${wrongPassword.status}/${unknownUsername.status}\\n`);
+  debug(`invalid credential statuses=${wrongPassword.status}/${unknownUsername.status}`);
   assert.equal(wrongPassword.status, 401);
   assert.equal(unknownUsername.status, 401);
   assert.deepEqual(await wrongPassword.json(), await unknownUsername.json(), "Unknown username and wrong password must be indistinguishable");
@@ -162,7 +165,11 @@ try {
   const unverifiedLogin = await request("/api/auth/sign-in", "POST", { username: signupUsername, password: signupPassword });
   assert.equal(unverifiedLogin.status, 401, "Unverified recovery email must block sign-in");
 
-  process.stdout.write("PASS: actual NEXORA username sign-in establishes SSR cookies, renders the authenticated Dashboard, blocks anonymous access, signs out, and keeps account lookup private.\\n");
+  debug("PASS: actual NEXORA username sign-in and protected Dashboard checks completed.");
+} catch (error) {
+  const directory = process.env.RUNNER_TEMP ?? "/tmp";
+  await writeFile(path.join(directory, "nexora-auth-route-diagnostics.txt"), [...diagnostics, String(error?.stack ?? error)].join("\\n"));
+  throw error;
 } finally {
   if (server && server.exitCode === null) {
     server.kill("SIGTERM");
