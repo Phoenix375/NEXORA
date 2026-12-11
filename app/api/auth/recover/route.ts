@@ -13,7 +13,9 @@ export async function POST(request: Request) {
   if (!origin || origin !== new URL(request.url).origin) return NextResponse.json({ ok: false }, { status: 403, headers });
 
   try {
-    const body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) return NextResponse.json(generic, { headers });
+    const body = JSON.parse(rawBody);
     const username = normalizeUsername(body?.username);
     if (username) {
       const ipAddress = request.headers.get("x-real-ip") ?? "unknown";
