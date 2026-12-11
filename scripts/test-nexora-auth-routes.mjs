@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { setTimeout as delay } from "node:timers/promises";
-import net from "node:net";
 import path from "node:path";
 import { writeFile } from "node:fs/promises";
 
@@ -25,23 +24,10 @@ const displayName = "NEXORA Test Student";
 let userId;
 let signupUserId;
 let server;
-let port;
+const port = 3000;
 const cookies = new Map();
 const diagnostics = [];
 const debug = (message) => { diagnostics.push(message); process.stdout.write(message + "\\n"); };
-
-async function freePort() {
-  const listener = net.createServer();
-  await new Promise((resolve, reject) => {
-    listener.once("error", reject);
-    listener.listen(0, "127.0.0.1", resolve);
-  });
-  const address = listener.address();
-  assert.ok(address && typeof address === "object");
-  const result = address.port;
-  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
-  return result;
-}
 
 function storeCookies(response) {
   for (const line of response.headers.getSetCookie()) {
@@ -56,7 +42,7 @@ function storeCookies(response) {
 }
 
 async function request(pathname, method = "GET", body) {
-  const response = await fetch(`http://127.0.0.1:${port}${pathname}`, {
+  const response = await fetch(`http://localhost:${port}${pathname}`, {
     method,
     headers: {
       ...(method === "POST" ? { Origin: `http://localhost:${port}` } : {}),
@@ -79,7 +65,6 @@ try {
   const updated = await admin.from("profiles").update({ username, display_name: displayName }).eq("id", userId);
   if (updated.error) throw updated.error;
 
-  port = await freePort();
   server = spawn(process.execPath, [nextBin, "dev", "-p", String(port)], {
     cwd: root,
     env: {
@@ -100,7 +85,7 @@ try {
   for (let attempt = 0; attempt < 90; attempt += 1) {
     if (server.exitCode !== null) throw new Error(`Next.js exited early:\n${output}`);
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/sign-in`);
+      const response = await fetch(`http://localhost:${port}/sign-in`);
       if (response.ok) { ready = true; break; }
     } catch {}
     await delay(1000);
