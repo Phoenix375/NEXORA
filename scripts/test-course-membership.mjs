@@ -31,6 +31,7 @@ try {
   const student = await createUser("student");
   const inviteStudent = await createUser("invite");
   const stranger = await createUser("stranger");
+  const exhaustedStudent = await createUser("exhausted");
   const code = `CRS${randomUUID().replaceAll("-", "").slice(0, 5).toUpperCase()}`.slice(0, 8);
 
   const createdCourse = await admin.from("courses").insert({
@@ -101,7 +102,7 @@ try {
   const exhaustedHash = createHash("sha256").update(exhaustedToken).digest("hex");
   const exhaustedInvite = await admin.from("course_invitations").insert({ course_id: courseId, created_by: owner.id, token_hash: exhaustedHash, expires_at: new Date(Date.now() + 60_000).toISOString(), max_uses: 1 });
   if (exhaustedInvite.error) throw exhaustedInvite.error;
-  const exhaustedJoin = await student.client.rpc("join_course_by_invite", { p_token_hash: exhaustedHash });
+  const exhaustedJoin = await exhaustedStudent.client.rpc("join_course_by_invite", { p_token_hash: exhaustedHash });
   if (exhaustedJoin.error) throw exhaustedJoin.error;
   const secondExhaustedJoin = await stranger.client.rpc("join_course_by_invite", { p_token_hash: exhaustedHash });
   assert.ok(secondExhaustedJoin.error, "Invitation use limits must be enforced");
