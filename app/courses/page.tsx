@@ -15,7 +15,7 @@ export default async function MyCoursesPage() {
     supabase.from("profiles").select("display_name, username").eq("id", userId).maybeSingle(),
     supabase.from("courses")
       .select("id, code, title, description, instructor, institution, academic_year, semester, color, join_code, archived, updated_at, user_id")
-      .eq("archived", false).order("updated_at", { ascending: false }).limit(100),
+      .order("updated_at", { ascending: false }).limit(100),
     supabase.from("course_memberships").select("course_id, role").eq("member_user_id", userId),
   ]);
 
@@ -25,7 +25,7 @@ export default async function MyCoursesPage() {
     instructor: course.instructor, institution: course.institution, academicYear: course.academic_year,
     semester: course.semester, color: course.color, joinCode: course.user_id === userId ? course.join_code : null,
     role: roles.get(course.id) ?? (course.user_id === userId ? "owner" : "student"),
-    updatedAt: course.updated_at,
+    updatedAt: course.updated_at, archived: course.archived,
   }));
 
   return (
