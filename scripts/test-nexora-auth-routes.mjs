@@ -60,6 +60,38 @@ async function request(pathname, method = "GET", body) {
   return response;
 }
 
+async function emailActionLink(address) {
+  const listResponse = await fetch("http://127.0.0.1:54324/api/v1/messages");
+  assert.equal(listResponse.status, 200, "Mailpit message list should be available");
+  const list = await listResponse.json();
+  const message = (list.messages ?? []).find((item) =>
+    (item.To ?? []).some((recipient) => recipient.Address?.toLowerCase() === address.toLowerCase())
+  );
+  assert.ok(message, `Expected a local email for ${address}`);
+  const messageId = message.ID ?? message.id;
+  const detailResponse = await fetch(`http://127.0.0.1:54324/api/v1/message/${encodeURIComponent(messageId)}`);
+  assert.equal(detailResponse.status, 200, "Mailpit should return the full message");
+  const detail = await detailResponse.json();
+  const body = [detail.HTML, detail.Text].filter(Boolean).join("\\n");
+  const match = body.match(/https?:\\/\\/[^\\s"'<>]*\\/auth\\/v1\\/verify[^\\s"'<>]*/i);
+  assert.ok(match, "Verification/recovery email should contain a Supabase action link");
+  return match[0].replaceAll("&amp;", "&");
+}
+
+async function completeEmailAction(address, expectedNext) {
+  const actionLink = await emailActionLink(address);
+  const verifyResponse = await fetch(actionLink, { redirect: "manual" });
+  const location = verifyResponse.headers.get("location");
+  assert.ok(location, "Supabase email verification should redirect to the NEXORA callback");
+  const callbackUrl = new URL(location);
+  assert.equal(callbackUrl.pathname, "/auth/callback");
+  if (expectedNext) assert.equal(callbackUrl.searchParams.get("next"), expectedNext);
+  const callback = await request(callbackUrl.pathname + callbackUrl.search);
+  assert.equal(callback.status, 307, "NEXORA callback should exchange the email code and redirect");
+  assert.ok(cookies.size > 0, "Email callback should establish the SSR session");
+  return callback;
+}
+
 try {
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: displayName } });
   if (created.error) throw created.error;
@@ -191,20 +223,32 @@ try {
   const { data: signupAuth, error: signupAuthError } = await admin.auth.admin.getUserById(signupUserId);
   if (signupAuthError) throw signupAuthError;
   assert.ok(!signupAuth.user.email_confirmed_at, "New registration must remain unverified until the email link is used");
+  const signupVerifierCookies = new Map(cookies);
   const unverifiedLogin = await request("/api/auth/sign-in", "POST", { username: signupUsername, password: signupPassword });
   assert.equal(unverifiedLogin.status, 401, "Unverified recovery email must block sign-in");
+  cookies.clear();
+  for (const [key, value] of signupVerifierCookies) cookies.set(key, value);
+
+  await completeEmailAction(signupEmail, "/");
+  const verifiedDashboard = await request("/");
+  assert.equal(verifiedDashboard.status, 200, "Verified registrant should reach the Dashboard");
+  assert.ok((await verifiedDashboard.text()).includes("New NEXORA Student"), "Email verification should establish the new account session");
+  const { data: confirmedSignup, error: confirmedSignupError } = await admin.auth.admin.getUserById(signupUserId);
+  if (confirmedSignupError) throw confirmedSignupError;
+  assert.ok(confirmedSignup.user.email_confirmed_at, "Email callback should confirm the registered recovery email");
+  const signupLogout = await request("/api/auth/sign-out", "POST");
+  assert.equal(signupLogout.status, 200);
 
   const recovery = await request("/api/auth/recover", "POST", { username });
   const unknownRecovery = await request("/api/auth/recover", "POST", { username: "unknown_user_9382" });
   assert.equal(recovery.status, 200, "Recovery request should return a generic response");
   assert.deepEqual(await recovery.json(), await unknownRecovery.json(), "Known and unknown usernames must receive identical recovery responses");
-  const mailpitResponse = await fetch("http://127.0.0.1:54324/api/v1/messages");
-  assert.equal(mailpitResponse.status, 200, "Local Mailpit should expose the test inbox");
-  const mailpit = await mailpitResponse.json();
-  const recoveryEmailReceived = (mailpit.messages ?? []).some((message) =>
-    (message.To ?? []).some((recipient) => recipient.Address === email)
-  );
-  assert.ok(recoveryEmailReceived, "A recovery email should be delivered to the verified private email in local Mailpit");
+  await completeEmailAction(email, "/reset-password");
+  const reset = await request("/api/auth/reset-password", "POST", { password: "Nexora-Recovered-Password-2026!" });
+  assert.equal(reset.status, 200, "Recovery session should allow a password reset");
+  assert.equal((await reset.json()).signedOut, true, "Password reset should clear the temporary recovery session");
+  const recoveredLogin = await request("/api/auth/sign-in", "POST", { username, password: "Nexora-Recovered-Password-2026!" });
+  assert.equal(recoveredLogin.status, 200, "The new password should authenticate after recovery");
 
   debug("PASS: actual NEXORA username sign-in and protected Dashboard checks completed.");
 } catch (error) {
