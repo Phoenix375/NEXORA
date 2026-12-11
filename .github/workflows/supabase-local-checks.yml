@@ -3,6 +3,10 @@ name: NEXORA application and local Auth checks
 permissions:
   contents: write
 
+concurrency:
+  group: nexora-auth-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
