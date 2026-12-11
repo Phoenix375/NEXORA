@@ -55,9 +55,10 @@ export async function POST(request: NextRequest) {
     if (!(await allowLoginAttempt(username, forwardedIp))) return failure(429);
 
     const supabase = await createClient();
-
-    // Switching accounts always ends the previous session first.
-    await supabase.auth.signOut();
+    const { data: currentSession } = await supabase.auth.getUser();
+    if (currentSession.user) {
+      return NextResponse.json({ error: "Sign out before switching accounts." }, { status: 409, headers: privateHeaders });
+    }
 
     const email = await resolveUsernameEmail(username);
     if (!email) return failure();
