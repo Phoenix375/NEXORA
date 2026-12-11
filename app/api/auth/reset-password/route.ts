@@ -8,7 +8,9 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) return NextResponse.json({ ok: false }, { status: 403, headers });
   try {
-    const body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) return NextResponse.json({ ok: false }, { status: 400, headers });
+    const body = JSON.parse(rawBody);
     if (typeof body?.password !== "string" || body.password.length < 12 || body.password.length > 256) {
       return NextResponse.json({ ok: false, error: "Use a password with at least 12 characters." }, { status: 400, headers });
     }
