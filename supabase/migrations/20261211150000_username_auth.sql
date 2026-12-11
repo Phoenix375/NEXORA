@@ -5,7 +5,6 @@ alter table public.profiles alter column username set not null;
 alter table public.profiles drop constraint if exists profiles_username_v1_format_check;
 alter table public.profiles add constraint profiles_username_v1_format_check
  check(username=lower(btrim(username)) and username ~ '^[a-z0-9_]{3,24}$');
-create unique index if not exists profiles_username_v1_ci_unique on public.profiles(lower(btrim(username)));
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path=''
 as $function$
