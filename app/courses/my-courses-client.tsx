@@ -33,6 +33,7 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [inviteLink, setInviteLink] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [joinValue, setJoinValue] = useState("");
   const [form, setForm] = useState({ title: "", code: "", instructor: "", institution: "", academicYear: "", semester: "", description: "", color: "indigo" });
