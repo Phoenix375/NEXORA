@@ -1,4 +1,4 @@
-name: Supabase local migration and Auth checks
+name: NEXORA application and local Auth checks
 
 permissions:
   contents: write
@@ -9,11 +9,6 @@ on:
       - feat/dashboard-auth-foundation
     paths:
       - "supabase/**"
-      - "app/**"
-      - "lib/**"
-      - "middleware.ts"
-      - "package.json"
-      - "package-lock.json"
       - "app/**"
       - "lib/**"
       - "middleware.ts"
@@ -40,33 +35,28 @@ on:
       - "scripts/test-local-ssr-auth.mjs"
       - "scripts/test-next-route-handler-auth.mjs"
       - "scripts/test-username-policy.mjs"
+      - "scripts/test-auth-rate-limits.mjs"
+      - "scripts/prepare-auth-login-rate-limit-migration.sh"
       - "scripts/auth-username-policy-migration.sql"
       - "scripts/prepare-username-policy-migration.sh"
       - ".github/workflows/supabase-local-checks.yml"
 
 jobs:
-  replay-migrations-and-test-ssr-auth:
+  verify-application-and-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
-      - name: Synchronize pinned application dependencies and lockfile
+      - name: Synchronise pinned application dependencies and lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit
-      - name: Install locked application dependencies
-        run: npm ci
-      - name: Typecheck and build the authenticated Dashboard application
-        run: |
-          npm run typecheck
-          npm run build
-      - name: Synchronise the lockfile with pinned application dependencies
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Install locked application dependencies
+      - name: Install locked dependencies
         run: npm ci
       - name: Audit dependencies
         run: npm audit --audit-level=moderate
@@ -78,67 +68,49 @@ jobs:
         run: npm run build
       - name: Start isolated local Supabase stack
         run: supabase start
-      - name: Generate timestamped username policy migration with Supabase CLI
-        if: github.event_name == 'push'
+      - name: Prepare username policy migration through Supabase CLI
         run: bash scripts/prepare-username-policy-migration.sh
-      - name: Generate timestamped private login rate-limit migration with Supabase CLI
-        if: github.event_name == 'push'
+      - name: Prepare private login rate-limit migration through Supabase CLI
         run: bash scripts/prepare-auth-login-rate-limit-migration.sh
-      - name: Rebuild local database from committed and generated migrations
+      - name: Replay all migrations into the disposable local database
         run: supabase db reset
       - name: Verify local migration history
         run: supabase migration list
       - name: Load isolated local Supabase connection values
         shell: bash
         run: supabase status --output env > "$RUNNER_TEMP/supabase.env"
-      - name: Test username constraints and immutability as authenticated users
+      - name: Test username policy and immutability
         shell: bash
         run: |
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-username-policy.mjs
-      - name: Test durable login rate limits for username and IP
+      - name: Test durable per-username and per-IP login throttling
         shell: bash
         run: |
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-auth-rate-limits.mjs
-      - name: Test cookie-backed SSR sign-in, refresh, and logout with a disposable local user
+      - name: Test Supabase SSR cookie sign-in, refresh, and logout
         shell: bash
         run: |
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-local-ssr-auth.mjs
-      - name: Test real Next.js App Router Route Handler cookie lifecycle over HTTP
+      - name: Test Next.js App Router HTTP cookie lifecycle
         shell: bash
         run: |
           set -a
           source "$RUNNER_TEMP/supabase.env"
           set +a
           node scripts/test-next-route-handler-auth.mjs
-      - name: Commit CLI-generated migration to the feature branch after all tests pass
-      - name: Commit refreshed application lockfile
+      - name: Commit generated lockfile and migrations after verification
         if: github.event_name == 'push'
         shell: bash
         run: |
-          if [[ -z "$(git status --porcelain -- package-lock.json)" ]]; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "chore(deps): lock Supabase authentication packages"
-          git push origin "HEAD:$GITHUB_REF_NAME"
-        if: github.event_name == 'push'
-        shell: bash
-        run: |
-          generated_username="$(find supabase/migrations -maxdepth 1 -type f -name '*_auth_username_policy.sql' -print -quit)"
-          generated_limits="$(find supabase/migrations -maxdepth 1 -type f -name '*_auth_login_rate_limits.sql' -print -quit)"
-          if [[ -z "$generated_username" || -z "$generated_limits" ]]; then
-            echo "Expected generated auth migration files are missing." >&2
-            exit 1
-          fi
           if [[ -z "$(git status --porcelain -- package-lock.json supabase/migrations)" ]]; then
             echo "No generated lockfile or migration changes to commit."
             exit 0
@@ -148,6 +120,6 @@ jobs:
           git add package-lock.json supabase/migrations/
           git commit -m "ci(auth): lock dependencies and migrations"
           git push origin "HEAD:$GITHUB_REF_NAME"
-      - name: Stop local Supabase stack
+      - name: Stop isolated local Supabase stack
         if: always()
         run: supabase stop
