@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 
 type IconName = "home" | "book" | "materials" | "objective" | "theory" | "reports" | "solutions" | "music" | "settings" | "help" | "search" | "sun" | "moon" | "cloud" | "chevron" | "arrow" | "close" | "calendar" | "clock" | "send" | "play" | "menu" | "activity" | "sparkle" | "user";
@@ -78,8 +78,19 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [question, setQuestion] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
   const today = useMemo(() => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   const greeting = useMemo(() => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }, []);
   const navClick = (label: string) => { if (label !== "Dashboard") setNotice(label + " will open in its own approved milestone."); };
@@ -125,7 +136,7 @@ export default function DashboardPage({ profile, courses, deadlines, activity, m
 
       <section className="workspace">
         <header className="topbar">
-          <label className="searchbox"><Icon name="search" size={17}/><input aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
+          <label className="searchbox"><Icon name="search" size={17}/><input ref={searchInputRef} aria-label="Search courses, topics, or study materials" placeholder="Search courses, topics, or study materials..." value={search} onChange={e => setSearch(e.target.value)}/><kbd>Ctrl K</kbd></label>
           <div className="top-actions">
             <button className="theme-switch" aria-label={`Change theme, current ${themeMode}`} aria-pressed={themeMode === "dark"} onClick={toggleTheme}><Icon name="sun" size={16}/><Icon name="moon" size={16}/><span>{themeMode === "auto" ? "Auto" : themeMode === "dark" ? "Dark" : "Light"}</span></button>
             <button className="icon-button" aria-label="Music playback unavailable" onClick={() => setNotice("Music playback will be enabled when a verified music provider is integrated.")}><Icon name="music"/></button>
