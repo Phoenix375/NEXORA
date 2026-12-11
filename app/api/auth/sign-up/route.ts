@@ -24,7 +24,7 @@ export async function POST(request:NextRequest){
   if(await profileForUsername(username))return NextResponse.json({error:"That username is unavailable."},{status:409});
   const c=config();
   const redirectTo=`${appBaseUrl(request)}/auth/confirm`;
-  const response=await fetch(`${c.url}/auth/v1/signup`,{method:"POST",headers:{apikey:c.publishable,"Content-Type":"application/json"},body:JSON.stringify({email,password,data:{username,display_name:displayName||username},gotrue_meta_security:{captcha_token:null}}),cache:"no-store"});
+  const signupUrl=new URL(`${c.url}/auth/v1/signup`);\n  signupUrl.searchParams.set("redirect_to",redirectTo);\n  const response=await fetch(signupUrl,{method:"POST",headers:{apikey:c.publishable,"Content-Type":"application/json"},body:JSON.stringify({email,password,data:{username,display_name:displayName||username}}),cache:"no-store"});
   if(!response.ok){
     const error=await response.json().catch(()=>({}));
     const message=typeof error.msg==="string"?error.msg:typeof error.message==="string"?error.message:"";
