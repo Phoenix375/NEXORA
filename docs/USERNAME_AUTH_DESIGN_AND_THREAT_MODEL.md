@@ -1,6 +1,6 @@
 # NEXORA Username Authentication — Design Spike and Threat Model
 
-**Status:** Design spike in progress; not implemented  
+**Status:** Architecture selected; implementation pending dependency installation, local verification, and a reviewed database migration  
 **Date:** 2026-12-11  
 **Scope:** Authentication design supporting the approved Dashboard milestone. No production auth schema, function, policy, secret, or application changes are authorized by this document alone.
 
@@ -28,25 +28,26 @@ Use a trusted server-side authentication boundary for username resolution.
 
 Unknown usernames and incorrect passwords must produce the same public error shape and broadly comparable response behaviour. Never log passwords, raw tokens, mapped emails, or full authentication request bodies.
 
-## 3. Identity storage options — technical decision still required
+## 3. Identity bridge — selected architecture
 
-Supabase password sign-in is natively email/phone oriented, so username login requires a deliberate identity bridge. The implementation spike must compare these options against current Supabase Auth and Next.js SSR documentation:
+**Decision:** Use the existing `public.profiles` row as the username-to-auth-user lookup, but perform lookup only in a trusted Next.js server route using a server-only Supabase secret key. Do not create a second identity table unless implementation testing proves it is necessary.
 
-### Option A — Private username-to-auth-user mapping
+1. Registration uses Supabase Auth email/password signup. The browser submits the user's email, password, and username as signup metadata.
+2. The existing `auth.users` insert trigger is updated in a reviewed migration to normalize and persist the username into `public.profiles.username`. The database's case-insensitive unique index remains the final concurrency-safe uniqueness control.
+3. Sign-in submits username and password to a Next.js Route Handler. The handler normalizes the username, looks up only the matching profile ID with a server-only admin client, and retrieves that Auth user's private email through the Supabase Admin API.
+4. The handler then authenticates with the submitted password through a cookie-aware `@supabase/ssr` server client. The email remains server-side and is never included in the response.
+5. The Route Handler returns only a generic success/failure response. Unknown usernames and incorrect passwords follow the same outward response path, including a dummy invalid-domain identity attempt when no username is found.
+6. Authenticated server components and route handlers verify the session with the supported Supabase SSR APIs. The service-role/secret key is used only for the narrow server-side username lookup and is never exposed through a `NEXT_PUBLIC_` variable.
 
-- Store normalized username and Supabase Auth user ID in a private, non-exposed schema/table.
-- Resolve username to Auth user ID server-side.
-- Verify a supported password-authentication/session flow without exposing the private email to the client.
-- Keep the mapping inaccessible to anon/authenticated table clients and protect it with narrowly scoped function privileges.
+**Why this option:** The existing profile table already has a unique username constraint and a case-insensitive unique index, and its RLS policy restricts ordinary authenticated users to their own profile. This avoids introducing a redundant identity registry. The server-only lookup bypasses RLS only in the trusted route; the browser cannot query another user's profile.
 
-### Option B — Private username-to-auth-email mapping
+**Username policy default:** 3–24 characters; ASCII letters, digits, and underscore only; case-insensitive; trim surrounding whitespace; store the normalized lowercase value. Reject reserved route/system names. This is a predictable initial policy and avoids Unicode confusable-character ambiguity. The current database allows 3–32 characters, so the migration must tighten the database check to match the application rule before signup is enabled.
 
-- Store normalized username and Auth email identity in a private, non-exposed mapping.
-- Resolve username server-side and use the supported password sign-in flow with the mapped email and submitted password.
-- Never return the mapped email to the browser, include it in logs, or expose it through an RPC.
-- Confirm the Edge Function can safely return the resulting session and that the Next.js SSR flow consumes it without brittle custom token handling.
+**Session implementation:** Use `@supabase/ssr` cookie-based sessions for Next.js App Router. On Next.js 15.5.29, use `middleware.ts` (not Next.js 16's `proxy.ts`) for token refresh and session propagation. Use `getClaims()` for server-side authentication checks and verify authorization separately through RLS and ownership predicates.
 
-**Do not implement either option until the spike verifies current Supabase Auth behaviour, cookie/session handling, email verification, password recovery, and account deletion end-to-end.** Do not use a predictable synthetic email address as a shortcut without documented recovery and enumeration analysis.
+**Dependencies:** Pin compatible versions of `@supabase/supabase-js` and `@supabase/ssr`, update `package-lock.json` through npm, and require CI to run `npm ci`, audit, typecheck, and build. Neither dependency is installed in the current branch yet.
+
+**Not approved as a shortcut:** no synthetic permanent email addresses, no client-side username-to-email lookup, no custom JWT creation, no manual cookie serialization, and no public RPC that returns private identity data.
 
 ## 4. Signup, verification, recovery, and account lifecycle
 
