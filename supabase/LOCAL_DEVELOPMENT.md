@@ -78,6 +78,6 @@ npx --yes supabase@3.5.0 stop
 
 ## Current validation status
 
-GitHub Actions run [`48780707751`](https://github.com/Phoenix375/NEXORA/actions/runs/48780707751) completed successfully on 11 December 2026. It passed dependency audit, lint, TypeScript, production build, complete local migration replay, username policy/immutability tests, durable per-username and per-IP throttling tests, Supabase SSR cookie lifecycle, Next.js Route Handler cookie lifecycle, and the real NEXORA sign-in/Dashboard integration test. The integration test also verifies real course/deadline data, owner-scoped task completion, saved audio preferences, unverified registration blocking, and generic recovery responses with local Mailpit delivery.
+GitHub Actions run [`48781627908`](https://github.com/Phoenix375/NEXORA/actions/runs/48781627908) completed successfully on 11 December 2026. It passed dependency audit, lint, TypeScript, production build, complete local migration replay, username policy/immutability tests, durable per-username and per-IP throttling tests, Supabase SSR cookie lifecycle, Next.js Route Handler cookie lifecycle, and the real NEXORA sign-in/Dashboard integration test. The integration test verifies real course/deadline data, owner-scoped task completion, saved audio preferences, unverified registration blocking, email confirmation, recovery email delivery, password reset, and sign-in using the recovered password through local Mailpit.
 
 No hosted database, production credentials, production deployment, or `main` branch merge was used.
