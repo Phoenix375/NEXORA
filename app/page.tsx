@@ -53,6 +53,10 @@ export default async function DashboardPage() {
     id: item.id,
     title: item.title,
   }));
+  const topics = (topicsResult.data ?? []).map((item) => ({
+    id: item.id,
+    name: item.name,
+  }));
 
   return (
     <DashboardClient
@@ -61,6 +65,7 @@ export default async function DashboardPage() {
       deadlines={deadlines}
       activity={activity}
       materials={materials}
+      topics={topics}
       loadErrors={{
         courses: Boolean(coursesResult.error),
         deadlines: Boolean(deadlinesResult.error),
