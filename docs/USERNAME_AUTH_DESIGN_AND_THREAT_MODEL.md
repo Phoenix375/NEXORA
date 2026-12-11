@@ -1,104 +1,104 @@
-# NEXORA Username Authentication — Design Spike and Threat Model
+# NEXORA Username Authentication — Verified Architecture
 
-**Status:** Architecture selected; implementation pending dependency installation, local verification, and a reviewed database migration  
+**Status:** Technical architecture selected; implementation is not yet complete.  
 **Date:** 2026-12-11  
-**Scope:** Authentication design supporting the approved Dashboard milestone. No production auth schema, function, policy, secret, or application changes are authorized by this document alone.
+**Scope:** Authentication required by the approved Dashboard milestone. This document does not authorize production schema changes or deployment.
 
-## 1. Confirmed product decisions
+## 1. Approved product rules
 
-- Users sign in with a username and password, not an email address.
-- Usernames are normalized and unique without case sensitivity.
-- A verified private email address is mandatory during registration.
-- The verified email is used for account verification and password recovery only; it is not the sign-in identifier and is never a public profile field.
-- The browser must never query a username-to-email or username-to-auth-identity mapping directly.
-- Authentication failures must not reveal whether a username exists.
+- Users sign in with a username and password, never an email address.
+- A verified private email is mandatory for registration, account verification, and password recovery.
+- The email is never a public profile field and is never returned by username lookup.
+- Username matching is case-insensitive.
+- Authentication errors must not disclose whether a username exists.
+- The browser must never query another user's identity mapping.
 
-## 2. Recommended high-level flow
+## 2. Verified technical architecture
 
-Use a trusted server-side authentication boundary for username resolution.
+**Selected identity bridge:** Next.js Route Handler + existing `public.profiles` table + Supabase Admin API, with Supabase SSR cookies for the actual session.
 
-1. Browser submits username, password, and email during registration over HTTPS. For sign-in, it submits only username and password.
-2. The server validates input shape and normalizes the username using one documented rule. Username character set and Unicode policy remain open.
-3. Signup reserves the normalized username atomically and creates the Auth identity with the private email. Registration remains pending until the email is verified.
-4. The server applies layered abuse controls: per-IP and per-identity throttles, progressive delay, monitoring, and a challenge after suspicious activity.
-5. The server resolves the normalized username through a private mapping that is not exposed through the public Data API.
-6. The selected, documented Supabase Auth flow authenticates the submitted password against the mapped identity.
-7. The browser receives only the session material required by the supported Supabase client flow. It never receives the mapped email as a username-lookup result or internal lookup details.
-8. The Next.js application establishes and refreshes sessions using the supported Supabase SSR pattern. Server-rendered routes independently verify authentication and authorization.
+The Supabase Auth password endpoint accepts email or phone, not username. Therefore username resolution must happen on the trusted server:
 
-Unknown usernames and incorrect passwords must produce the same public error shape and broadly comparable response behaviour. Never log passwords, raw tokens, mapped emails, or full authentication request bodies.
+1. Browser posts username and password to a same-origin Next.js sign-in Route Handler over HTTPS.
+2. The handler validates and normalizes the username, then uses a server-only Supabase client created with the project's secret key to query only `profiles.id` for the normalized username.
+3. The handler uses `auth.admin.getUserById` to obtain the user's private Auth email. This value remains inside the server process.
+4. A separate cookie-aware `@supabase/ssr` server client, configured with the publishable key and Next.js Route Handler cookie adapter, calls `signInWithPassword({ email, password })`. The SSR client writes the session cookies to the HTTP response.
+5. The response contains only a generic success or failure result. It never includes the private email or lookup details.
+6. Protected Server Components and Route Handlers verify the session using the supported SSR APIs; database authorization remains enforced by RLS and ownership predicates.
 
-## 3. Identity bridge — selected architecture
+The secret key must be server-only, never prefixed with `NEXT_PUBLIC_`, never returned to the browser, and never used as the user's session client. The publishable key is used by browser-safe and cookie-aware SSR clients.
 
-**Decision:** Use the existing `public.profiles` row as the username-to-auth-user lookup, but perform lookup only in a trusted Next.js server route using a server-only Supabase secret key. Do not create a second identity table unless implementation testing proves it is necessary.
+**Why this architecture:** It keeps username-to-email resolution on the server, reuses the existing profile identity row, avoids a redundant identity table, and lets the SSR client establish the cookie session through the supported Supabase Auth password flow.
 
-1. Registration uses Supabase Auth email/password signup. The browser submits the user's email, password, and username as signup metadata.
-2. The existing `auth.users` insert trigger is updated in a reviewed migration to normalize and persist the username into `public.profiles.username`. The database's case-insensitive unique index remains the final concurrency-safe uniqueness control.
-3. Sign-in submits username and password to a Next.js Route Handler. The handler normalizes the username, looks up only the matching profile ID with a server-only admin client, and retrieves that Auth user's private email through the Supabase Admin API.
-4. The handler then authenticates with the submitted password through a cookie-aware `@supabase/ssr` server client. The email remains server-side and is never included in the response.
-5. The Route Handler returns only a generic success/failure response. Unknown usernames and incorrect passwords follow the same outward response path, including a dummy invalid-domain identity attempt when no username is found.
-6. Authenticated server components and route handlers verify the session with the supported Supabase SSR APIs. The service-role/secret key is used only for the narrow server-side username lookup and is never exposed through a `NEXT_PUBLIC_` variable.
+## 3. Database findings verified against the connected project
 
-**Why this option:** The existing profile table already has a unique username constraint and a case-insensitive unique index, and its RLS policy restricts ordinary authenticated users to their own profile. This avoids introducing a redundant identity registry. The server-only lookup bypasses RLS only in the trusted route; the browser cannot query another user's profile.
+Project: `aqdaucnsyznmtlijswem`.
 
-**Username policy default:** 3–24 characters; ASCII letters, digits, and underscore only; case-insensitive; trim surrounding whitespace; store the normalized lowercase value. Reject reserved route/system names. This is a predictable initial policy and avoids Unicode confusable-character ambiguity. The current database allows 3–32 characters, so the migration must tighten the database check to match the application rule before signup is enabled.
+- `public.profiles` exists and has `id`, nullable `username`, `display_name`, avatar/profile fields, timezone, theme, sound preference, and timestamps.
+- The table has RLS enabled. Existing user profile access is owner-scoped.
+- Unique indexes exist on `username` and on `lower(btrim(username))` for non-null usernames. The latter provides case/outer-whitespace collision protection.
+- The `on_auth_user_created` trigger invokes `public.handle_new_user()`.
+- The current trigger creates a profile using display-name metadata and creates user preferences, but **does not populate `profiles.username`**.
+- The current database username column is nullable. The application policy below therefore still needs a reviewed migration and corresponding tests before signup can be enabled.
+- Supabase's current security issue check returned no warning-level security findings. This does not replace application-level authentication tests.
 
-**Session implementation:** Use `@supabase/ssr` cookie-based sessions for Next.js App Router. On Next.js 15.5.29, use `middleware.ts` (not Next.js 16's `proxy.ts`) for token refresh and session propagation. Use `getClaims()` for server-side authentication checks and verify authorization separately through RLS and ownership predicates.
+No production database schema was changed during this verification.
 
-**Dependencies:** Pin compatible versions of `@supabase/supabase-js` and `@supabase/ssr`, update `package-lock.json` through npm, and require CI to run `npm ci`, audit, typecheck, and build. Neither dependency is installed in the current branch yet.
+## 4. Username policy
 
-**Not approved as a shortcut:** no synthetic permanent email addresses, no client-side username-to-email lookup, no custom JWT creation, no manual cookie serialization, and no public RPC that returns private identity data.
+Use this v1 rule consistently in the form, Route Handlers, and database constraint:
 
-## 4. Signup, verification, recovery, and account lifecycle
+- 3–24 characters.
+- ASCII letters, digits, and underscore only.
+- Trim surrounding whitespace, then normalize to lowercase.
+- Case-insensitive uniqueness.
+- Reject reserved system/route names.
+- Store the normalized lowercase value.
 
-- A verified private email is mandatory before a new account becomes an active, usable account.
-- Email verification links/tokens must be one-time, expire, and avoid disclosing account existence.
-- Signup reserves the normalized username atomically; concurrent attempts must not create duplicates.
-- Username format, minimum/maximum length, reserved names, Unicode handling, and rename policy must be documented before schema design.
-- Password reset uses the verified private email and must not reveal whether a username or email exists.
-- Username changes require re-authentication, uniqueness checks, audit logging, and protection against account takeover.
-- Account deletion must revoke sessions, remove or anonymize owned records according to the retention policy, and release the username only after the deletion workflow is complete.
-- Switching accounts means sign out and authenticate the other account; never merge accounts implicitly.
+This policy avoids Unicode confusable-character ambiguity and is compatible with the existing case-insensitive unique index. The database currently allows nullable usernames and must be tightened in a reviewed migration before registration is enabled.
 
-## 5. Threat model and controls
+## 5. Signup, verification, and recovery
 
-| Threat | Required control |
-|---|---|
-| Username enumeration | Generic errors, private mapping, response normalization, rate limits |
-| Brute-force/password spraying | Per-IP and per-identity throttles, progressive delay, challenge, alerting |
-| Credential stuffing | Abuse detection, breached-password policy where feasible, MFA/passkey roadmap |
-| Mapping-table disclosure | Private schema, no client grants, narrowly scoped server function |
-| SQL injection | Parameterized queries; strict input validation; no string-built SQL |
-| Account takeover through recovery | Verified recovery email, one-time expiring tokens, re-authentication for sensitive changes |
-| Session theft | HTTPS, secure HttpOnly cookies where applicable, short-lived access tokens, refresh-token rotation/revocation |
-| CSRF | SameSite cookie policy and CSRF/origin checks for cookie-authenticated mutations |
-| Open redirect | Allowlisted post-login return paths |
-| Logging leakage | Redact passwords, tokens, private email, and request bodies |
-| Privilege escalation | Server-side role checks; never trust client-supplied user IDs or metadata |
-| Denial of service | Request size limits, rate limits, bounded lookup cost, abuse monitoring |
+- Signup uses Supabase Auth email/password signup with the username included as validated signup metadata.
+- A reviewed `handle_new_user` trigger migration must validate and normalize that metadata, create the profile username, and retain the existing profile/preferences creation behavior.
+- The unique database index is the final concurrency-safe reservation control. Duplicate-username trigger failures must fail registration safely; they must not leave a usable account without a profile.
+- New accounts remain unusable for protected application data until Supabase email confirmation is complete.
+- Password reset uses the private verified email. Public responses must not reveal whether an account exists.
+- Username rename is not part of the initial Dashboard milestone; treat usernames as immutable in v1 until a separate approved lifecycle design exists.
+- Unverified-account cleanup and account deletion/retention require a separate lifecycle policy before launch.
 
-## 6. Required implementation tests
+## 6. Session and abuse controls
 
-- Username matching is case-insensitive and follows the documented normalization rule.
-- Concurrent signup attempts cannot reserve the same normalized username.
-- New accounts cannot access authenticated application routes before email verification.
-- Unknown username and wrong password return indistinguishable public errors.
-- Anonymous clients cannot read or mutate username mappings.
-- A user cannot authenticate as another user by changing request fields or metadata.
-- Rate limits operate across IP and normalized identity dimensions.
-- Verification and password reset do not disclose account existence.
-- Session creation, refresh, logout, revocation, and account switching work in the actual Next.js App Router environment.
-- Two-user tests prove profile, course, material, assessment, AI, task, and music data remain isolated.
-- Logs and analytics contain no passwords, auth tokens, private email, or raw authentication payloads.
+- Use `@supabase/ssr` cookie-based sessions and the PKCE-compatible SSR defaults.
+- On this repository's Next.js 15.5.29 version, use `middleware.ts` for refresh/session propagation (do not copy Next.js 16's `proxy.ts` convention).
+- Route Handler cookie writes must use the SSR cookie adapter; do not hand-serialize tokens or cookies.
+- Use `getClaims()` for normal server-side JWT/session validation and separately enforce authorization through RLS. Use an auth-server lookup such as `getUser()` when immediate server-side revocation status is required.
+- Apply request size limits, same-origin/CSRF checks for cookie-authenticated mutations, and layered throttling/monitoring for sign-in and signup. Supabase Auth's built-in rate limits are necessary but do not by themselves provide a complete per-username abuse policy.
+- Return the same public error shape for unknown username and incorrect password. Do not log passwords, tokens, private emails, or raw request bodies.
+- Add a dummy invalid-identity password attempt for unknown usernames only if timing tests show it is needed and its rate-limit implications are understood; do not assume it alone prevents enumeration.
 
-## 7. Remaining technical/product decisions
+## 7. Dependencies and environment
 
-1. Which username character set and normalization policy should be supported? ASCII letters, digits, and underscore is the simplest predictable starting point.
-2. Are username changes allowed after signup, and if so, how often?
-3. Is MFA required for launch or scheduled as a later security milestone?
-4. Which identity bridge is supported cleanly by the current Supabase Auth and Next.js SSR APIs?
-5. What exact account lifecycle and retention rules apply to unverified registrations and deleted accounts?
+The branch currently has no Supabase client dependencies. Before coding:
 
-## 8. Implementation gate
+- Pin compatible `@supabase/supabase-js` and `@supabase/ssr` versions and commit the regenerated lockfile.
+- Required environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and a server-only `SUPABASE_SECRET_KEY`.
+- Add a safe `.env.example` with placeholders only. Never commit real project keys.
+- CI must run install from lockfile, dependency audit, typecheck, and production build.
 
-The verified private recovery-email requirement is approved. The identity bridge, username format, and session lifecycle still require technical verification before authentication code or production schema changes. Complete the Auth API/session spike in an isolated development context, select the identity bridge, and prepare automated enumeration, rate-limit, verification, session, and cross-user tests before implementation.
+The current Supabase documentation confirms the SSR cookie-client pattern and the need to keep the secret key server-side. The Supabase Auth password API accepts email or phone rather than username, which is why the server-side bridge is required.
+
+## 8. Required implementation and verification gates
+
+1. Install pinned dependencies and commit the lockfile.
+2. Add browser/server/admin client factories with server-only boundaries.
+3. Add sign-up, username sign-in, sign-out, verification callback, and password-recovery routes.
+4. Add a reviewed migration that updates the profile trigger, validates username metadata, makes usernames non-null for new/active profiles as appropriate, and aligns database constraints with the 3–24 character policy.
+5. Add middleware refresh and protected Dashboard server checks.
+6. Connect Dashboard profile, tasks/deadlines, courses, and activity to real user-scoped data only where the existing schema supports it. Keep honest empty states when a user has no records. Do not create fake course/statistical content.
+7. Test signup, email verification, duplicate/concurrent usernames, case-insensitive matching, unknown-user vs wrong-password responses, password reset, logout/session refresh, unverified-account access denial, and two-user RLS isolation.
+8. Run Supabase security/performance issues after schema changes and rerun CI.
+
+## 9. Scope guard
+
+This work remains limited to the approved Dashboard and its authentication foundation. Do not implement My Courses, merge the branch, or deploy to production without explicit user approval. Do not apply a schema migration to the connected production project as part of this documentation/architecture step.
