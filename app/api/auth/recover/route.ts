@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { allowLoginAttempt } from "@/lib/supabase/rate-limit";
 import { normalizeUsername } from "@/lib/supabase/username-identity";
 
 export const dynamic = "force-dynamic";
@@ -14,13 +16,16 @@ export async function POST(request: Request) {
     const body = await request.json();
     const username = normalizeUsername(body?.username);
     if (username) {
+      const ipAddress = request.headers.get("x-real-ip") ?? "unknown";
+      if (!(await allowLoginAttempt(username, ipAddress))) return NextResponse.json(generic, { headers });
       const admin = createAdminClient();
       const { data: profile } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
       if (profile?.id) {
         const { data } = await admin.auth.admin.getUserById(profile.id);
         const email = data.user?.email;
         if (email && data.user?.email_confirmed_at) {
-          await admin.auth.resetPasswordForEmail(email, { redirectTo: new URL("/auth/callback?next=/reset-password", origin).toString() });
+          const supabase = await createClient();
+          await supabase.auth.resetPasswordForEmail(email, { redirectTo: new URL("/auth/callback?next=/reset-password", origin).toString() });
         }
       }
     }
