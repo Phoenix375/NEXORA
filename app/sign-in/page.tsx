@@ -33,7 +33,10 @@ export default function SignInPage() {
       }
 
       const requested = new URLSearchParams(window.location.search).get("next") ?? "/";
-      const safeDestination = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/";
+      const destination = new URL(requested, window.location.origin);
+      const safeDestination = destination.origin === window.location.origin
+        ? destination.pathname + destination.search + destination.hash
+        : "/";
       router.replace(safeDestination);
       router.refresh();
     } catch {
