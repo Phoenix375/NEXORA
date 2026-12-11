@@ -114,7 +114,7 @@ export default function MyCoursesClient({ displayName, courses: initialCourses, 
         </div>
       </div>
       {(error || notice) && <div className={error ? "courses-alert error" : "courses-alert"} role={error ? "alert" : "status"}>{error || notice}<button onClick={() => { setError(""); setNotice(""); }} aria-label="Dismiss">×</button></div>}
-      {loadError ? <div className="courses-empty"><strong>Courses couldn't load</strong><p>Your courses are safe. Refresh to try again.</p><button className="course-button secondary" onClick={() => window.location.reload()}>Try again</button></div> :
+      {loadError ? <div className="courses-empty"><strong>Courses couldn&apos;t load</strong><p>Your courses are safe. Refresh to try again.</p><button className="course-button secondary" onClick={() => window.location.reload()}>Try again</button></div> :
         filtered.length ? <div className={view === "grid" ? "course-card-grid" : "course-card-list"}>
           {filtered.map(course => <article className={"course-card accent-" + (["slate","indigo","blue","violet","teal","rose"].includes(course.color) ? course.color : "indigo")} key={course.id}>
             <Link href={"/courses/" + course.id} className="course-card-main">
