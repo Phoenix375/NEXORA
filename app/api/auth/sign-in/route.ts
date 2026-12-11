@@ -29,7 +29,9 @@ export async function POST(request: NextRequest) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 4096) return failure(413);
+    body = JSON.parse(rawBody);
   } catch {
     return failure(400);
   }
