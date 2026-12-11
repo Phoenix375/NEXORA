@@ -14,7 +14,7 @@ export default function ConfirmPage(){
   }else{
    const query=new URLSearchParams(window.location.search);
    if(query.get("token_hash")){
-    fetch(`/auth/confirm/verify?${query.toString()}`).then(r=>{if(!r.ok)throw new Error();router.replace("/sign-in?verification=success");}).catch(()=>setMessage("This verification link is invalid or expired."));
+    fetch(`/auth/confirm/verify?${query.toString()}`).then(r=>{if(!r.ok)throw new Error();const next=query.get("next");router.replace(next?.startsWith("/")&&!next.startsWith("//")?next:"/sign-in?verification=success");}).catch(()=>setMessage("This verification link is invalid or expired."));
    }else setMessage("Your email link did not contain a valid confirmation session.");
   }
  },[router]);
