@@ -70,7 +70,8 @@ export default async function DashboardPage() {
         courses: Boolean(coursesResult.error),
         deadlines: Boolean(deadlinesResult.error),
         activity: Boolean(activityResult.error),
-        materials: Boolean(materialsResult.error),\n        topics: Boolean(topicsResult.error),
+        materials: Boolean(materialsResult.error),
+        topics: Boolean(topicsResult.error),
       }}
     />
   );
