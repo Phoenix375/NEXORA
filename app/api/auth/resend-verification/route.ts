@@ -9,9 +9,9 @@ export async function POST(request:NextRequest){
       return NextResponse.json({error:"Enter the valid email address you used to create your account."},{status:400});
     }
     const c=config();
-    const response=await fetch(\`\${c.url}/auth/v1/resend\`,{
+    const response=await fetch(c.url+"/auth/v1/resend",{
       method:"POST",
-      headers:{apikey:c.publishable,Authorization:\`Bearer \${c.publishable}\`,"Content-Type":"application/json"},
+      headers:{apikey:c.publishable,Authorization:"Bearer "+c.publishable,"Content-Type":"application/json"},
       body:JSON.stringify({type:"signup",email}),
       cache:"no-store"
     });
@@ -22,7 +22,7 @@ export async function POST(request:NextRequest){
         ?"Too many requests. Please wait a little before requesting another code."
         :/already confirmed|confirmed/i.test(detail)
           ?"This email is already verified. Try signing in."
-          :"We couldn't resend the code. Check the email address and try again.";
+          :"We could not resend the code. Check the email address and try again.";
       return NextResponse.json({error:safeMessage},{status:response.status===429?429:400});
     }
     return NextResponse.json({message:"A new verification code has been sent. Check your inbox and spam folder."});
