@@ -5,13 +5,13 @@ export async function POST(request:NextRequest){
   try{
     const body=await request.json();
     const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254){
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){
       return NextResponse.json({error:"Enter the valid email address you used to create your account."},{status:400});
     }
     const c=config();
-    const response=await fetch(`${c.url}/auth/v1/resend`,{
+    const response=await fetch(\`\${c.url}/auth/v1/resend\`,{
       method:"POST",
-      headers:{apikey:c.publishable,Authorization:`Bearer ${c.publishable}`,"Content-Type":"application/json"},
+      headers:{apikey:c.publishable,Authorization:\`Bearer \${c.publishable}\`,"Content-Type":"application/json"},
       body:JSON.stringify({type:"signup",email}),
       cache:"no-store"
     });
