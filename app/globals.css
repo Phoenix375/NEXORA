@@ -138,3 +138,7 @@
 .audio-control{position:relative}.audio-menu{position:absolute;right:0;top:48px;width:270px;z-index:15;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:13px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
 .audio-setting{display:flex;align-items:center;justify-content:space-between;gap:12px}.audio-setting>div{display:flex;flex-direction:column;gap:3px}.audio-setting strong{font-size:12px}.audio-setting small{font-size:10px;color:var(--muted)}
 .audio-setting button{border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:var(--accent-soft);color:var(--text);font-size:11px;font-weight:600}.audio-setting button:disabled{opacity:.55;cursor:not-allowed}
+
+.auth-text-button{border:0;background:transparent;padding:0;color:#6557df;font:inherit;font-weight:600;cursor:pointer;text-align:left}
+.auth-text-button:disabled{opacity:.55;cursor:not-allowed}
+.auth-links .auth-hint{flex-basis:100%;margin:0}

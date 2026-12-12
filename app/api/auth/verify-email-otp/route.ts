@@ -13,7 +13,7 @@ export async function POST(request:NextRequest){
     const c=config();
     const response=await fetch(`${c.url}/auth/v1/verify`,{
       method:"POST",headers:headers(),
-      body:JSON.stringify({email,token,type:"email"}),cache:"no-store"
+      body:JSON.stringify({email,token,type:"signup"}),cache:"no-store"
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
